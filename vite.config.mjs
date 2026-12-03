@@ -18,6 +18,7 @@ function installablesManifest() {
     for (const [name, entry] of Object.entries(lock.installables || {})) {
         manifest[name] = {
             version: entry.version,
+            sha256: entry.sha256,
             available: existsSync(join(srcDir, 'assets', entry.asset)),
         };
     }

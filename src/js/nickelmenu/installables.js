@@ -4,7 +4,7 @@
  * `scripts/build.mjs` derives this from `installables.lock` and injects it via
  * Vite `define` (`globalThis.__INSTALLABLES__`), so the app knows each add-on's
  * pinned version and whether this deployment shipped its asset — without any
- * runtime `*-release.json` fetch. Shape: `{ <id>: { version, available } }`.
+ * runtime `*-release.json` fetch. Shape: `{ <id>: { version, sha256, available } }`.
  *
  * Read lazily (not captured at import time) so unit tests can set the global
  * before exercising a feature, and so the `{}` fallback applies when a build
@@ -52,14 +52,10 @@ export async function installableSize(id) {
     return entry && typeof entry.size === 'number' ? entry.size : null;
 }
 
-/**
- * Build a version-suffixed, cacheable asset URL: `/assets/<file>?v=<version>`.
- * The `?v=` makes the URL change whenever the pinned version does, so the server
- * (and a CDN) can serve the large archives as `immutable`. Falls back to the bare
- * path when the version is unknown.
- */
+/** Use the pinned content hash as the archive's cache key. */
 export function installableAssetUrl(id, file) {
-    const version = installableVersion(id);
+    const entry = manifest()[id];
+    const cacheKey = entry?.sha256 || entry?.version;
     const path = `/assets/${file}`;
-    return version ? `${path}?v=${encodeURIComponent(version)}` : path;
+    return cacheKey ? `${path}?v=${encodeURIComponent(cacheKey)}` : path;
 }

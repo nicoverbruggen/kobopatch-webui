@@ -30,6 +30,25 @@ test.describe('Build output', () => {
         });
     }
 
+    test('an installable archive is immutable only at its content address', async ({ request }) => {
+        const { asset, size, version, sha256 } = JSON.parse(fs.readFileSync(path.join(appDir, 'installables.lock'), 'utf8')).installables.nickelmenu;
+        const url = `/assets/${asset}`;
+        const current = await request.head(`${url}?v=${sha256}`);
+        expect(current.status()).toBe(200);
+        expect(current.headers()['cache-control']).toContain('immutable');
+        expect(current.headers()['cache-control']).toContain('no-transform');
+        expect(current.headers()['content-length']).toBe(String(size));
+        expect(current.headers()['content-encoding']).toBeUndefined();
+        for (const mutable of [url, `${url}?v=${version}`]) {
+            const response = await request.head(mutable);
+            expect(response.status()).toBe(200);
+            expect(response.headers()['cache-control']).toContain('no-cache');
+        }
+        const stale = await request.head(`${url}?v=${'0'.repeat(64)}`, { headers: { 'If-None-Match': current.headers().etag } });
+        expect(stale.status()).toBe(404);
+        expect(stale.headers()['cache-control']).toBe('no-store');
+    });
+
     test('critical CSS is inlined with :root tokens', async () => {
         const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
         // :root block should be inside an inline <style> tag, not in a <link>

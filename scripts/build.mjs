@@ -9,6 +9,7 @@ const appDir = join(import.meta.dirname, '..');
 const srcDir = join(appDir, 'src');
 const distDir = process.env.DIST_DIR || join(appDir, 'dist');
 const isDev = process.argv.includes('--dev');
+const gzipOnly = process.argv.includes('--gzip-only');
 
 function copyDir(src, dst, skip = new Set()) {
     mkdirSync(dst, { recursive: true });
@@ -82,6 +83,7 @@ function precompressDir(dir) {
         const data = readFileSync(full);
         const gz = gzipSync(data, { level: 9 });
         if (gz.length < st.size) writeFileSync(full + '.gz', gz);
+        if (gzipOnly) continue;
 
         const quality = st.size > 1_000_000 ? 9 : 11;
         const br = brotliCompressSync(data, {
