@@ -99,7 +99,7 @@ test('one installer caches OS 4 and OS 6 independently and does not reuse OS 4 a
     const originalManifest = globalThis.__INSTALLABLES__;
     const installer = new NickelMenuInstaller();
     const data = { nickelmenu: bytes('OS 4'), 'nickelmenu-qt6': bytes('OS 6') };
-    globalThis.__INSTALLABLES__ = Object.fromEntries(
+    const manifest = Object.fromEntries(
         Object.entries(data).map(([id, archive]) => [
             id,
             {
@@ -109,14 +109,15 @@ test('one installer caches OS 4 and OS 6 independently and does not reuse OS 4 a
             },
         ]),
     );
+    globalThis.__INSTALLABLES__ = manifest;
     let failOs6 = true;
     const calls = [];
     globalThis.fetch = async (url) => {
-        if (url === '/assets/NickelMenu.tgz?v=test') {
+        if (url === `/assets/NickelMenu.tgz?v=${manifest.nickelmenu.sha256}`) {
             calls.push('4');
             return createResponse(data.nickelmenu);
         }
-        if (url === '/assets/NickelMenu-Qt6.tgz?v=test') {
+        if (url === `/assets/NickelMenu-Qt6.tgz?v=${manifest['nickelmenu-qt6'].sha256}`) {
             calls.push('6');
             return createResponse(data['nickelmenu-qt6'], { status: failOs6 ? 503 : 200 });
         }

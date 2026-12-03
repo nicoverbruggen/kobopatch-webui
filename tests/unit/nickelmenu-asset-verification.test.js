@@ -4,11 +4,6 @@ import assert from 'node:assert/strict';
 import { fetchInstallableAsset, installableSha256 } from '../../src/js/nickelmenu/installables.js';
 import { sha256Hex } from '../../src/js/shell/digest.js';
 
-// A deploy replaces every file in place, so the same `/assets/x.zip?v=1.0` URL
-// can hand a page that has been open a while the archive from a newer build.
-// These cover the three ways that ends: the archive is what this build pinned,
-// it is not and the app has moved on, or it is not and the app has not.
-
 const ASSET = 'thing.zip';
 const BYTES = new Uint8Array([1, 2, 3, 4, 5]);
 
@@ -46,7 +41,7 @@ test('a download matching the pinned digest is returned as-is', async () => {
     await withEnvironment(
         {
             manifest: { thing: { version: '1.0', sha256: digest, available: true } },
-            responses: { '/assets/thing.zip?v=1.0': { bytes: BYTES } },
+            responses: { [`/assets/thing.zip?v=${digest}`]: { bytes: BYTES } },
         },
         async () => {
             assert.equal(installableSha256('thing'), digest);
@@ -61,7 +56,7 @@ test('a download that does not match reports the update when the app has been re
         {
             manifest: { thing: { version: '1.0', sha256: 'a'.repeat(64), available: true } },
             responses: {
-                '/assets/thing.zip?v=1.0': { bytes: BYTES },
+                [`/assets/thing.zip?v=${'a'.repeat(64)}`]: { bytes: BYTES },
                 '/version.json': { json: { version: '2.1', bundle: 'deadbeef' } },
             },
         },
@@ -76,7 +71,7 @@ test('a download that does not match blames the download when the app is unchang
         {
             manifest: { thing: { version: '1.0', sha256: 'a'.repeat(64), available: true } },
             responses: {
-                '/assets/thing.zip?v=1.0': { bytes: BYTES },
+                [`/assets/thing.zip?v=${'a'.repeat(64)}`]: { bytes: BYTES },
                 '/version.json': { json: { version: '2.0', bundle: 'deadbeef' } },
             },
         },

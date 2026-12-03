@@ -9,7 +9,7 @@ import { TL } from '../shell/strings.js';
  * `scripts/build.mjs` derives this from `installables.lock` and injects it via
  * Vite `define` (`globalThis.__INSTALLABLES__`), so the app knows each add-on's
  * pinned version and whether this deployment shipped its asset — without any
- * runtime `*-release.json` fetch. Shape: `{ <id>: { version, available } }`.
+ * runtime `*-release.json` fetch. Shape: `{ <id>: { version, sha256, available } }`.
  *
  * Read lazily (not captured at import time) so unit tests can set the global
  * before exercising a feature, and so the `{}` fallback applies when a build
@@ -77,33 +77,28 @@ export function installableSha256(id) {
     return entry?.sha256 || null;
 }
 
-/**
- * Download a bundled installable and check it against the digest this build was
- * compiled with.
- *
- * The version lives in the query string (`?v=`), which servers ignore, so after
- * a deploy the same URL hands an older page the *new* archive. Nothing else
- * would notice: it would be written to the device and recorded in the manifest
- * under the version this page believes in. The digest is what turns that into a
- * stop, and asking the server which build it is now serving is what turns the
- * stop into advice the user can act on.
- */
-export async function fetchInstallableAsset(id, file, { onProgress, errorPrefix } = {}) {
-    const bytes = await fetchWithProgress(installableAssetUrl(id, file), onProgress, errorPrefix);
-
-    const expected = installableSha256(id);
-    if (!expected) return bytes;
-
-    const actual = await sha256Hex(bytes);
-    if (actual === expected) return bytes;
-
+async function throwIfBuildChanged() {
     if (await deployedBuildChanged()) {
-        // The page is running code the server has replaced: say so and let the
-        // user reload. The throw stops the install either way.
         announceUpdatedBuild();
         throw new Error(TL.ERROR.ASSET_STALE_PAGE);
     }
+}
 
+/** Download a bundled archive and verify it against the digest this build pinned. */
+export async function fetchInstallableAsset(id, file, { onProgress, errorPrefix } = {}) {
+    const expected = installableSha256(id);
+    let bytes;
+    try {
+        bytes = await fetchWithProgress(installableAssetUrl(id, file), onProgress, errorPrefix);
+    } catch (error) {
+        // A deployment may remove the old archive's content address.
+        if (expected && error.status === 404) await throwIfBuildChanged();
+        throw error;
+    }
+
+    if (!expected || (await sha256Hex(bytes)) === expected) return bytes;
+
+    await throwIfBuildChanged();
     throw new Error(TL.ERROR.ASSET_CORRUPT(file));
 }
 
@@ -143,22 +138,16 @@ export async function installableSize(id) {
  * A pinned version as it should be shown to the user. Upstream tags are not
  * consistent — most carry a `v` prefix, some (SimpleUI's `2.5.0`) do not — so a
  * version that starts with a digit gets one, keeping the version pills in the
- * feature list uniform. The lock and the asset URL keep the real tag, since that
- * is what upstream serves and what the update check compares against.
+ * feature list uniform. The lock keeps the upstream tag for release checks.
  */
 export function displayVersion(version) {
     if (typeof version !== 'string' || version === '') return version;
     return /^\d/.test(version) ? `v${version}` : version;
 }
 
-/**
- * Build a version-suffixed, cacheable asset URL: `/assets/<file>?v=<version>`.
- * The `?v=` makes the URL change whenever the pinned version does, so the server
- * (and a CDN) can serve the large archives as `immutable`. Falls back to the bare
- * path when the version is unknown.
- */
+/** Use the pinned content hash as the archive's cache key. */
 export function installableAssetUrl(id, file) {
-    const version = installableVersion(id);
+    const cacheKey = installableSha256(id) || installableVersion(id);
     const path = `/assets/${file}`;
-    return version ? `${path}?v=${encodeURIComponent(version)}` : path;
+    return cacheKey ? `${path}?v=${encodeURIComponent(cacheKey)}` : path;
 }

@@ -50,13 +50,15 @@ for (const [major, id, asset, prefix] of [
         const pluginPath = `${prefix}imageformats/libnickelmm.so`;
         const archive = await buildTarGz([{ path: pluginPath, data: bytes('manager plugin'), mode: 0o755 }]);
         const base = await buildTarGz([{ path: `${prefix}imageformats/libnm.so`, data: bytes('menu plugin'), mode: 0o755 }]);
+        const sha256 = createHash('sha256').update(archive).digest('hex');
+        const urlForArchive = `/assets/${asset}?v=${sha256}`;
         const fetched = [];
         globalThis.__INSTALLABLES__ = {
-            [id]: { version: 'v0.3', available: true, sha256: createHash('sha256').update(archive).digest('hex') },
+            [id]: { version: 'v0.3', available: true, sha256 },
         };
         globalThis.fetch = async (url) => {
             fetched.push(url);
-            return url === `/assets/${asset}?v=v0.3` ? createResponse(archive) : createResponse('', { status: 404 });
+            return url === urlForArchive ? createResponse(archive) : createResponse('', { status: 404 });
         };
         try {
             const installer = createInstaller(base);
@@ -67,7 +69,7 @@ for (const [major, id, asset, prefix] of [
             const manager = entries.find((entry) => entry.path === pluginPath);
             assert.deepEqual(manager.data, bytes('manager plugin'));
             assert.equal(manager.mode, 0o755);
-            assert.ok(fetched.includes(`/assets/${asset}?v=v0.3`));
+            assert.ok(fetched.includes(urlForArchive));
 
             const device = new RecordingDevice({
                 textFiles: {

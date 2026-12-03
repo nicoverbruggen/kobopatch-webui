@@ -13,8 +13,8 @@
 function loadedBundleHash() {
     if (typeof document === 'undefined') return null;
     const script = document.querySelector('script[src*="bundle.js"]');
-    const match = script?.getAttribute('src')?.match(/[?&]h=([^&]+)/);
-    return match ? match[1] : null;
+    const source = script?.getAttribute('src');
+    return source?.match(/\/static\/([0-9a-f]{16})\/bundle\.js(?:[?#]|$)/)?.[1] ?? source?.match(/[?&]h=([^&]+)/)?.[1] ?? null;
 }
 
 function loadedVersion() {
@@ -49,7 +49,7 @@ export async function deployedBuildChanged() {
 /**
  * Tell the user the app moved on under them.
  *
- * Only ever called when a download did not match the digest this build pinned
+ * Called when a pinned download is missing or fails the digest check
  * and the server confirms a different build. At that point the page cannot
  * finish what it started, so the modal offers one way out — reloading — and no
  * way to dismiss it, because carrying on with stale code is not an option worth

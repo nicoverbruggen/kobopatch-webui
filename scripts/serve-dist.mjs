@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream';
 import { gzipSync, brotliCompressSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
+import { siteCsp } from './site-csp.mjs';
 import { storageDir } from './storage.mjs';
 
 // A crash record also goes to the persistent storage volume, because the
@@ -88,81 +89,12 @@ function envFlag(name) {
 // it breaks anything. Set it to 0 (or delete it) to enforce.
 const cspReportOnly = envFlag('CSP_REPORT_ONLY');
 
-function originOf(url) {
-    try {
-        return new URL(url).origin;
-    } catch {
-        return null;
-    }
-}
-
-// The analytics host (script + beacon) is only part of the policy when analytics
-// is actually wired up, derived from the same env var that injects the snippet.
-const umamiOrigin = analyticsEnabled ? originOf(UMAMI_SCRIPT_URL) : null;
-
-// connect-src for the firmware downloads is read straight from downloads.json, so
-// adding a new Kobo/mirror host there updates the policy with no code change.
-function firmwareConnectOrigins() {
-    try {
-        const raw = readFileSync(join(DIST, 'patches', 'downloads.json'), 'utf-8');
-        const origins = new Set();
-        for (const match of raw.matchAll(/"(https?:\/\/[^"]+)"/g)) {
-            const origin = originOf(match[1]);
-            if (origin) origins.add(origin);
-        }
-        return [...origins];
-    } catch {
-        return [];
-    }
-}
-
-// Hash every *bare* inline <script>/<style> block (no attributes) in the served
-// HTML — the pre-paint theme bootstrap, the inlined critical CSS, and the
-// runtime-injected analytics/live-reload snippets. Hashing the actual bytes means
-// script-src/style-src never need 'unsafe-inline' and the hashes can never drift
-// from the markup. JSON-LD (type="application/ld+json") and the module/analytics
-// <script src> tags carry attributes, so they don't match and don't need hashing.
-function inlineHashes(html, tag) {
-    const re = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g');
-    const hashes = [];
-    for (const match of html.matchAll(re)) {
-        const digest = createHash('sha256').update(match[1], 'utf-8').digest('base64');
-        hashes.push(`'sha256-${digest}'`);
-    }
-    return hashes;
-}
-
 let cspCache = null;
 function getCsp() {
     if (!noCache && cspCache) return cspCache;
-    const html = getIndexHtml() || '';
-
-    const scriptSrc = ["'self'", "'wasm-unsafe-eval'", ...inlineHashes(html, 'script')];
-    const styleSrc = ["'self'", 'https://fonts.googleapis.com', ...inlineHashes(html, 'style')];
-    const connectSrc = ["'self'", ...firmwareConnectOrigins()];
-    if (umamiOrigin) {
-        scriptSrc.push(umamiOrigin);
-        connectSrc.push(umamiOrigin);
-    }
-
-    const csp = [
-        `default-src 'self'`,
-        `script-src ${scriptSrc.join(' ')}`,
-        `style-src ${styleSrc.join(' ')}`,
-        `font-src 'self' https://fonts.gstatic.com`,
-        // blob: is needed for the NickelMenu custom-icon flow, which loads the
-        // uploaded file and the canvas-resized PNG/SVG previews from object URLs.
-        `img-src 'self' data: blob:`,
-        `connect-src ${connectSrc.join(' ')}`,
-        `worker-src 'self'`,
-        `object-src 'none'`,
-        `base-uri 'self'`,
-        `form-action 'self'`,
-        `frame-ancestors 'none'`,
-        `manifest-src 'self'`,
-        `upgrade-insecure-requests`,
-    ].join('; ');
-
+    const downloadsPath = join(DIST, 'patches', 'downloads.json');
+    const downloads = existsSync(downloadsPath) ? readFileSync(downloadsPath, 'utf-8') : '';
+    const csp = siteCsp(getIndexHtml() || '', downloads, analyticsEnabled ? UMAMI_SCRIPT_URL : '');
     if (!noCache) cspCache = csp;
     return csp;
 }
@@ -191,7 +123,7 @@ const liveReloadSnippet = liveReload
       es.addEventListener('css', () => {
         for (const link of document.querySelectorAll('link[rel="stylesheet"][href*="style.css"]')) {
           const u = new URL(link.href, location.href);
-          u.searchParams.set('h', Date.now());
+          u.searchParams.set('t', Date.now());
           link.href = u.href;
         }
         console.info('[live-reload] CSS updated');
@@ -260,8 +192,8 @@ const COMPRESSIBLE = new Set(['.js', '.css', '.json', '.svg', '.wasm', '.map', '
 
 /**
  * Cache-Control policy. Two tiers:
- *  - versioned URLs (`?h=<content hash>` on bundle.js / style.css / kobopatch.wasm,
- *    or `?v=<pinned version>` on the `assets/*` add-on archives): the URL changes
+ *  - versioned URLs (a content hash in the path for bundle.js / style.css / kobopatch.wasm,
+ *    or `?v=<content hash>` on the `assets/*` add-on archives): the URL changes
  *    whenever the bytes do, so cache forever as immutable. This is what lets a CDN
  *    serve the 40 MB archives without ever revalidating.
  *  - everything else (index.html, `*.json` metadata, feature scripts): `no-cache` —
@@ -281,8 +213,9 @@ const COMPRESSIBLE = new Set(['.js', '.css', '.json', '.svg', '.wasm', '.map', '
  * `fetchWithProgress` falls back to a single unmetered read. `no-transform` (RFC 7234)
  * is the standard signal to forbid that; honoured by nginx's gzip module and others.
  */
-function cacheControl(search, compressible) {
-    const base = noCache ? 'no-cache' : /[?&][hv]=/.test(search) ? 'public, max-age=31536000, immutable' : 'no-cache';
+function cacheControl(url, compressible, versionedArchive) {
+    const versioned = /^\/static\/[0-9a-f]{16}\/(?:bundle\.js|style\.css|kobopatch\.wasm)$/.test(url.pathname) || versionedArchive;
+    const base = versioned && !noCache ? 'public, max-age=31536000, immutable' : 'no-cache';
     return compressible ? base : `${base}, no-transform`;
 }
 
@@ -301,10 +234,14 @@ function cacheControl(search, compressible) {
 const etagCache = new Map();
 function contentEtag(filePath, stat) {
     const hit = etagCache.get(filePath);
-    if (hit && hit.size === stat.size && hit.mtimeMs === stat.mtimeMs) return hit.etag;
-    const etag = `"${createHash('md5').update(readFileSync(filePath)).digest('hex').slice(0, 16)}"`;
-    etagCache.set(filePath, { size: stat.size, mtimeMs: stat.mtimeMs, etag });
-    return etag;
+    if (hit && hit.size === stat.size && hit.mtimeMs === stat.mtimeMs) return hit;
+    const bytes = readFileSync(filePath);
+    const etag = `"${createHash('md5').update(bytes).digest('hex').slice(0, 16)}"`;
+    const archive = filePath.startsWith(join(DIST, 'assets') + sep) && /\.(?:zip|tgz|tar\.gz)$/.test(filePath);
+    const sha256 = archive ? createHash('sha256').update(bytes).digest('hex') : null;
+    const entry = { size: stat.size, mtimeMs: stat.mtimeMs, etag, sha256 };
+    etagCache.set(filePath, entry);
+    return entry;
 }
 
 /** Whether a conditional request may be answered with 304 Not Modified. */
@@ -417,7 +354,7 @@ createServer((req, res) => {
 
     let filePath = join(DIST, decodedPath);
     if (!filePath.startsWith(DIST + '/') && filePath !== DIST) {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
         res.end('Not found');
         return;
     }
@@ -467,11 +404,28 @@ createServer((req, res) => {
 
         // The ETag hashes the identity bytes, so it 304s regardless of which encoding
         // the client cached (paired with Vary below) and changes iff the content does.
-        const etag = contentEtag(filePath, srcStat);
+        const { etag, sha256 } = contentEtag(filePath, srcStat);
+        const requestedHash = url.searchParams.get('v');
+        if (sha256 && /^[0-9a-f]{64}$/.test(requestedHash) && requestedHash !== sha256) {
+            res.writeHead(404, { 'Cache-Control': 'no-store' });
+            res.end('Asset version not found');
+            return;
+        }
+        // Older pages still request ?h=<8 hex digits of MD5>. Never send another
+        // build's bytes under that URL, including on a conditional request.
+        if (
+            url.searchParams.has('h') &&
+            ['/bundle.js', '/css/style.css', '/wasm/kobopatch.wasm'].includes(url.pathname) &&
+            url.searchParams.get('h') !== etag.slice(1, 9)
+        ) {
+            res.writeHead(404, { 'Cache-Control': 'no-store' });
+            res.end('Asset version not found');
+            return;
+        }
         const compressible = COMPRESSIBLE.has(extname(filePath));
         const headers = {
             'Content-Type': MIME[extname(filePath)] || 'application/octet-stream',
-            'Cache-Control': cacheControl(url.search, compressible),
+            'Cache-Control': cacheControl(url, compressible, sha256 !== null && requestedHash === sha256),
             ETag: etag,
             ...securityHeaders(),
         };
@@ -497,7 +451,7 @@ createServer((req, res) => {
         // (mostly routine aborts) need no handling beyond that.
         pipeline(createReadStream(picked ? picked.path : filePath), res, () => {});
     } catch {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
         res.end('Not found');
     }
 })

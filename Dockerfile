@@ -30,27 +30,25 @@ COPY . .
 ARG SOURCE_COMMIT=""
 ARG SOURCE_TAG=""
 RUN npm run build:wasm \
-    && npm run build \
+    && npm run build -- --gzip-only \
     && npm run validate:dist
 
-FROM node:22-bookworm-slim AS runtime
+RUN node scripts/nginx/prepare.mjs dist /app/nginx-build installables.lock
 
-ENV NODE_ENV=production \
-    PORT=8888 \
-    STORAGE_DIR=/app/storage
+FROM nginx:1.30-alpine-slim AS runtime
 
-WORKDIR /app
+ENV PORT=8888
 
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/scripts/serve-dist.mjs /app/scripts/storage.mjs ./scripts/
+COPY --from=build /app/dist /app/dist
+COPY --from=build /app/nginx-build /app/nginx-build
+COPY scripts/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY scripts/nginx/start.sh /app/start.sh
 
-RUN mkdir -p /app/storage && chown node:node /app/storage
-
-USER node
+USER nginx
 
 EXPOSE 8888
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["node", "-e", "fetch('http://127.0.0.1:8888/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+    CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 
-CMD ["node", "scripts/serve-dist.mjs"]
+ENTRYPOINT ["/bin/sh", "/app/start.sh"]

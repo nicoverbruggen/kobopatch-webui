@@ -52,10 +52,10 @@ tools/
   kobopatch-wasm/               # Go/WASM wrapper around kobopatch
 
 scripts/
-  build.mjs                     # Vite production build plus patch ZIPs, worker/WASM placement, cache-bust queries, precompression
-  serve-dist.mjs                # Production static server: Content-Length, cache tiers, ETag revalidation, br/gzip negotiation (see "Production Serving")
+  build.mjs                     # Vite production build plus patch ZIPs, worker/WASM placement, content-addressed assets, precompression
+  serve-dist.mjs                # Local static preview server (see "Production Serving")
   verify.mjs                    # Phase runner for `npm run verify` (full) and `npm run test` (--quick subset)
-  serve-local.mjs               # Sets up local assets/WASM, then starts Vite dev or the production static server
+  serve-local.mjs               # Sets up local assets/WASM, then starts Vite dev or the local static preview server
   validate-dist.mjs             # Validates all required dist resources exist
 ```
 
@@ -187,13 +187,15 @@ Updating an installable is therefore a deliberate, reviewable change (a lock dif
 "latest" pull — and there is no longer a live `update:installables --dist` step on a running
 container (it conflicted with the immutable, version-suffixed asset URLs the CDN caches).
 
-The build derives a **build-time manifest** from the lock — each id's pinned `version` plus whether
+The build derives a **build-time manifest** from the lock — each id's pinned `version`, `sha256` and whether
 its asset is present (`vite.config.mjs` → `installablesManifest()`) — and injects it into the
 bundle via Vite `define` (`globalThis.__INSTALLABLES__`). The app reads it through
 `src/js/nickelmenu/installables.js` (`installableVersion`/`installableAvailable`/`installableAssetUrl`):
 add-on availability and the on-screen version come from the bundle with **no runtime metadata
 fetch** — the per-asset `*-release.json` files no longer exist. Asset downloads use
-`/assets/<file>?v=<version>` so the URL changes with the pinned version (see Production Serving).
+`/assets/<file>?v=<SHA-256>` so the URL changes with the archive bytes (see Production Serving).
+
+If an archive is missing or fails the checksum, the page compares its version and bundle hash with `/version.json`. A confirmed deployment change opens the reload prompt before any install files are written.
 
 Small feature-owned NickelMenu assets (preset icons, sample screensavers, and on-device toggle
 scripts) are declared in their feature modules with `new URL('./asset', import.meta.url)` so Vite
@@ -288,98 +290,26 @@ npm run serve:fake-analytics
 
 ## Production Serving
 
-Production (`npm start` → `scripts/serve-dist.mjs`) deliberately stays a small Node static
-server rather than nginx/Caddy. The app is effectively static except for one dynamic step —
-injecting the Umami analytics snippet into `index.html` from env vars at request time — and on
-Coolify it already sits behind a reverse proxy that terminates TLS and routes. At this scale
-(a handful of concurrent users) a separate web server buys little and would complicate that
-injection, so the server is kept but made production-grade. The behaviour and *why*:
+Coolify runs nginx in a non-root container with one worker. The Node and Go toolchains run in the build stage. The runtime starts with a shell script that prepares the homepage and its headers from the deployment environment, then hands off to nginx. Coolify handles TLS and routing, and Cloudflare handles public caching. `npm start`, `npm run serve`, Playwright and screenshots use the local Node server. `npm run dev` uses Vite.
 
-- **`Content-Length` on every static response.** Node would otherwise chunk piped streams with no
-  length, leaving the browser unable to compute download progress. The asset download-progress UI
-  (`fetchWithProgress` in `src/js/shell/dom.js`) depends on this header — without it, progress
-  silently degrades to the no-percentage fallback.
-- **Build-time precompression, not on-the-fly.** After Vite writes the production bundle, `scripts/build.mjs` writes `.br`/`.gz` siblings for
-  compressible types (`PRECOMPRESS_EXT`); the server negotiates them via `Accept-Encoding` (brotli
-  preferred) at zero per-request CPU. Already-compressed archives (`.zip`/`.tgz`) and images are
-  **excluded on purpose**: re-compressing them gains nothing, and adding `Content-Encoding` to an
-  archive would make its `Content-Length` (compressed) smaller than the decompressed stream the
-  browser reads, breaking the progress percentage. Precompression is skipped for Vite dev.
-- **Cache tiers** (`cacheControl`): just two. **Versioned URLs are `immutable, max-age=1yr`** —
-  `?h=<content hash>` on `bundle.js`/`style.css`/`kobopatch.wasm`, and `?v=<pinned version>` on the
-  `assets/*` add-on archives (the version comes from the build-time manifest; see Build And Assets).
-  Their URL changes whenever the bytes do, so a CDN can serve even the 40 MB archives forever without
-  revalidating. **Everything else** (`index.html`, `*.json` metadata, feature scripts, and any
-  *bare* `assets/*` request) is `no-cache`: stored, but revalidated before reuse. `no-cache` does
-  **not** mean re-download — paired with the content-hash ETag below, an unchanged asset is reused on
-  a tiny `304`, while a changed one is fetched fresh on the next request.
-- **Content-hash `ETag`s** (`contentEtag`/`notModified`) make `no-cache` correct and cheap. The
-  validator hashes the file's *bytes*, not its `size`+`mtime`, so a slight edit that leaves the size
-  unchanged still produces a new `ETag` — the case a weak `size+mtime` validator misses when a deploy
-  preserves timestamps. This is what makes a deploy reliably override caches: these assets' URLs don't
-  change, and the fetched GitHub archives (KOReader/Cadmus/fonts) aren't tied to any commit hash, so
-  only their content can identify them. A per-file content hash is used (rather than one global
-  build/commit stamp) precisely so an *unchanged* 40 MB archive still answers revalidation with a `304`
-  instead of being re-downloaded on every deploy. The hash is memoized per process (keyed by
-  `size`+`mtime`); that memo self-clears exactly when content can change — a deploy starts a fresh
-  container, and `update:installables` rewrites files with a new `mtime`. `index.html` carries its own
-  content-hash `ETag`.
-- **Stale-sibling guard** (`pickEncoding`): a `.br`/`.gz` sibling is only served when at least as new
-  as its source file, so a compressible asset replaced live without regenerating siblings falls back
-  to serving the fresh identity bytes rather than a stale compressed copy.
-- **Security headers + a self-deriving CSP** (`securityHeaders`/`getCsp`): every response carries
-  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a
-  `Permissions-Policy`, and a `Content-Security-Policy`. The CSP is **assembled from the app itself at
-  startup**, so there is no hand-maintained allowlist to drift: the inline `<script>`/`<style>` blocks
-  (pre-paint theme bootstrap, inlined critical CSS, and the injected analytics snippet) are authorized by
-  SHA-256 **hashes** computed from the served HTML — never `'unsafe-inline'`; the firmware `connect-src`
-  hosts are read from `patches/downloads.json`; and the Umami script/beacon origin is added from
-  `UMAMI_SCRIPT_URL` only when analytics is enabled. `'wasm-unsafe-eval'` is required for the patcher;
-  `img-src` allows `data:`/`blob:` for the NickelMenu icon-resize previews. Hashes cover `<style>`
-  *elements* but **not** style *attributes*, so inline `style="…"` is effectively forbidden — use a CSS
-  class. Set `CSP_REPORT_ONLY=1` to emit `Content-Security-Policy-Report-Only` instead (a safe rollout:
-  violations are logged, nothing is blocked); an explicit falsy value (`0`/`false`/`off`) or unsetting it
-  enforces (`envFlag`). The var is read once at startup, so flipping it needs a restart/redeploy.
-- **Malformed URLs redirect to `/`**: `decodeURIComponent(url.pathname)` throws on a bad percent-escape
-  (e.g. `/%`). That runs before the file-read `try`, so an unguarded throw would be an uncaught exception
-  that crashes the process — a one-request DoS. It is caught and answered with a non-cached `302` to the
-  homepage instead. (In production a TLS-terminating proxy typically rejects such URLs first; this closes
-  the latent crash for any request that reaches Node directly.)
-
-`scripts/serve-dist.mjs` is the single server for production, `npm run serve`, and the screenshot
-runner — so this behaviour is exercised by the E2E suite, not just in production. `npm run dev`
-uses Vite's dev server instead.
+- **Static file delivery.** nginx uses `sendfile` and serves precompressed gzip files when the client accepts them. The build skips precompression for already-compressed archives. Archive responses carry `Content-Length` and `no-transform`. Check public headers after deployment because upstream proxies can change encoding or remove the length. The download UI can use the size in `assets/index.json` when the response has no length.
+- **Caching.** Bundles, CSS and WASM under `/static/<content hash>/` and archive URLs with `?v=<locked SHA-256>` are immutable for a year. Bare archive URLs and current legacy release-version URLs revalidate. nginx returns a non-cacheable 404 when a requested archive version is absent. HTML, JSON and other mutable files use `no-cache` with content-hash ETags. The build computes the asset validators and startup computes the homepage validator after analytics injection. nginx uses weak ETags so the identity and gzip variants can share a validator.
+- **Security headers.** The Node preview and the nginx build use the same CSP generator. It hashes inline script and style blocks, builds the firmware origin list from `patches/downloads.json`, and includes the Umami origin when analytics is enabled. Keep inline style attributes out of the HTML. Use `CSP_REPORT_ONLY=1` for policy changes before enforcing them.
 
 ### Docker / Coolify deployment
 
-Production uses the repository's multi-stage `Dockerfile`. The build image contains Node, Git,
-curl, and the downloaded Go toolchain needed to build the WASM patcher. The runtime image stays
-small and non-root: it contains only Node, `dist/`, and the two production-server scripts. Keep
-using `serve-dist.mjs` in the container rather than replacing it with nginx; the server owns the
-runtime analytics injection, generated CSP, content-hash ETags, precompressed-file negotiation,
-and the archive `Content-Length` behavior described above.
+- Select the **Dockerfile** build pack and expose port `8888`. The built-in health check uses `/healthz`, including when the preview site redirects.
+- Keep `UMAMI_WEBSITE_ID`, `UMAMI_SCRIPT_URL`, `REDIRECT_URL` and `CSP_REPORT_ONLY` as runtime variables. Use an HTTP(S) origin for `REDIRECT_URL`. The redirect preserves the path and query.
+- Enable **Include Source Commit in Build** so Coolify passes `SOURCE_COMMIT` and the footer links to the deployed revision.
+- Read nginx errors in the container logs. The production container no longer writes Node crash logs to `/app/storage`.
 
-In Coolify:
-
-- select the **Dockerfile** build pack with `/Dockerfile` and expose port `8888`;
-- mount persistent storage at `/app/storage` and keep `STORAGE_DIR=/app/storage` (the image's
-  default) so crash logs survive container replacement;
-- configure `UMAMI_WEBSITE_ID`, `UMAMI_SCRIPT_URL`, `REDIRECT_URL`, and `CSP_REPORT_ONLY` as
-  runtime variables when needed; do not bake them into the image;
-- enable **Include Source Commit in Build** so Coolify passes `SOURCE_COMMIT` and the generated
-  footer links to the deployed revision.
-
-The installable archives are fetched from `installables.lock`, never from an unpinned "latest"
-URL. Their download is deliberately placed in an early Docker layer keyed by the lockfile and
-installer tooling, so a normal source-only redeploy reuses Docker's build cache. Coolify's runtime
-volume is not mounted during `docker build`, so `/app/storage` cannot provide this build cache;
-disabling Coolify's Docker build cache will cause the pinned archives to be downloaded again.
+The installable archives are downloaded from `installables.lock` and checked against its hashes. The downloads are in an early Docker layer keyed by the lockfile and installer tooling, so a change to the app can reuse that layer. Coolify runtime volumes are unavailable during image builds.
 
 ## Analytics
 
 The hosted build sends a small number of anonymous events to [Umami](https://umami.is) via the
 `track()` wrapper in `src/js/shell/analytics.js`. Tracking is a no-op unless Umami is injected
-server-side (`serve-dist.mjs`), and no personal identifiers are ever sent. The user-facing summary
+at startup, and no personal identifiers are ever sent. The user-facing summary
 lives in the "What is tracked" modal in `src/index.html` — keep it in sync with this list.
 
 Events currently emitted:

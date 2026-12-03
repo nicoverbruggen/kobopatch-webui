@@ -218,7 +218,7 @@ Removal:
     - Read via `installableSize()` and used by `downloadProgress`, to keep the percentage working even where the proxy gzips the archive and strips `Content-Length`.
 - The build bakes a manifest of these (id → version, available) into the bundle as `globalThis.__INSTALLABLES__`, read via `src/js/nickelmenu/installables.js`.
     - There is no runtime `*-release.json` fetch.
-    - Add-on download URLs are version-suffixed (`?v=<version>`).
+    - Add-on download URLs carry the pinned archive hash (`?v=<SHA-256>`).
 - See PROJECT.md "Build And Assets".
 
 ### Kobo device logic
@@ -364,14 +364,14 @@ The persisted manifest:
 
 ### Production serving
 
-Production serving is a deliberately small Node static server (`scripts/serve-dist.mjs`, used by `npm start`/`serve`/screenshots), not nginx/Caddy — see PROJECT.md "Production Serving" for the full rationale. `npm run dev` uses Vite instead.
+The Docker image serves deployments with nginx. Local preview and Playwright use `scripts/serve-dist.mjs`. `npm run dev` uses Vite. See PROJECT.md "Production Serving".
 
 Four invariants must be preserved when touching the server or `build.mjs` precompression:
 
 1. **Never compress already-compressed archives** (`.zip`/`.tgz`). Their `Content-Length` must equal the on-wire bytes the download-progress UI streams (`fetchWithProgress` in `src/js/shell/dom.js`).
-2. **Only versioned URLs may be `immutable`** — `?h=<content hash>` (bundle/css/wasm) and `?v=<pinned version>` (add-on archives, from `installables.lock`). A *bare* `assets/*` request must stay `no-cache`.
+2. **Only versioned URLs may be `immutable`** — `/static/<content hash>/` (bundle/css/wasm) and `?v=<SHA-256>` (add-on archives, from `installables.lock`). A *bare* `assets/*` request must stay `no-cache`.
 3. **`no-cache` revalidation uses a content-hash `ETag`, not `size+mtime`.** A deploy can preserve timestamps, so only hashing the bytes guarantees a changed asset gets a new validator while an unchanged one still `304`s (no re-download).
-4. **The CSP is generated from the app, so new resources must fit it.** `getCsp` derives `script-src`/`style-src` from SHA-256 hashes of the inline `<script>`/`<style>` blocks in `index.html`, `connect-src` from `patches/downloads.json`, and the analytics origin from `UMAMI_SCRIPT_URL`.
+4. **The CSP is generated from the app, so new resources must fit it.** `scripts/site-csp.mjs` derives `script-src`/`style-src` from SHA-256 hashes of the inline `<script>`/`<style>` blocks in `index.html`, `connect-src` from `patches/downloads.json`, and the analytics origin from `UMAMI_SCRIPT_URL`.
     - Adding an inline block, a new external origin (font/script/fetch), or new WASM/image needs means the policy must still cover it.
     - **Never use inline `style="…"` attributes** — CSP hashes don't apply to style attributes, so use a CSS class.
     - Prefer hashes over `'unsafe-inline'`. Roll out a policy change with `CSP_REPORT_ONLY=1` first.

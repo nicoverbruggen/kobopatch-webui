@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { deployedBuildChanged } from '../../src/js/shell/deployment.js';
 
 // The page compares itself against /version.json: its version from the build-time
-// define, and its bundle hash from the `?h=` on its own script tag. The hash is
+// define, and its bundle hash from its own script URL. The hash is
 // what catches a rolling deploy that ships the same version number, which is the
 // usual case, so it is worth exercising rather than trusting.
 
@@ -32,16 +32,16 @@ async function withPage({ version, bundleSrc, served }, fn) {
     }
 }
 
-const PAGE = { version: '2.0', bundleSrc: '/bundle.js?h=abc12345' };
+const PAGE = { version: '2.0', bundleSrc: '/static/abc1234512345678/bundle.js' };
 
 test('an unchanged deployment reports no change', async () => {
-    await withPage({ ...PAGE, served: { version: '2.0', bundle: 'abc12345' } }, async () => {
+    await withPage({ ...PAGE, served: { version: '2.0', bundle: 'abc1234512345678' } }, async () => {
         assert.equal(await deployedBuildChanged(), false);
     });
 });
 
 test('a different version reports a change', async () => {
-    await withPage({ ...PAGE, served: { version: '2.1', bundle: 'abc12345' } }, async () => {
+    await withPage({ ...PAGE, served: { version: '2.1', bundle: 'abc1234512345678' } }, async () => {
         assert.equal(await deployedBuildChanged(), true);
     });
 });

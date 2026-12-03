@@ -157,7 +157,7 @@ export async function fetchOrThrow(url, errorPrefix = 'Fetch failed') {
  */
 export async function fetchWithProgress(url, onProgress, errorPrefix = 'Download failed') {
     const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`${errorPrefix}: HTTP ${resp.status}`);
+    if (!resp.ok) throw Object.assign(new Error(`${errorPrefix}: HTTP ${resp.status}`), { status: resp.status });
 
     if (!resp.body) {
         // No streaming available — download in one shot.
