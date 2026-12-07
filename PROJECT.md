@@ -75,6 +75,8 @@ The wizard's mutable state is a `Session` (`shell/session.js`) with a declared s
 
 Connected-device verification uses the hardware UUID and checks the serial prefix against that model. Matching refurbished serials replace the first character of the canonical prefix with `R`. The Touch A/B also accepts `KG31`. The Glo and original Aura also accept `613` and `514` respectively without the leading `N`. Each hardware entry in `src/js/kobo/version.js` declares a `serialPrefixes` array. The first prefix is canonical for display and refurbished matching. Additional prefixes apply only to that hardware UUID. The original serial is preserved, and firmware lookup still uses the UUID's firmware channel.
 
+When the release site detects Kobo OS 6, the connection flow opens a dialog before navigating to the 2.0 preview. Dismissing it returns to the drive picker step. The preview asks the user to select their Kobo drive again.
+
 ## File System Access write restrictions
 
 Some installs failed for users with `Failed to execute 'getFileHandle' on

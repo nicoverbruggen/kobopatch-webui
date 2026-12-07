@@ -111,14 +111,36 @@ test.describe('Custom patches', () => {
         await expect(page.locator('#firmware-device-label')).toContainText('Kobo Libra 2');
     });
 
-    test('connecting a Kobo OS 6 device opens the experimental site', async ({ page }) => {
+    test('connecting a Kobo OS 6 device asks before opening the preview', async ({ page }) => {
         const betaUrl = 'https://kp-dev.nicoverbruggen.be/';
         await page.route(betaUrl, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'Beta' }));
         await page.goto('/');
         await page.getByRole('button', { name: 'Dismiss announcement' }).click();
         await injectMockDevice(page, { firmware: '6.1.12345' });
         await page.click('#btn-connect');
-        await page.click('#btn-connect-ready');
+        const selectDrive = page.locator('#btn-connect-ready');
+        const dialog = page.getByRole('dialog', { name: 'Continue in KoboPatch Web UI 2.0?' });
+        const cancel = dialog.getByRole('button', { name: 'Nevermind' });
+
+        await selectDrive.click();
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toContainText('You’ll need to select your Kobo drive again there.');
+        await expect(cancel).toBeFocused();
+        await expect(page).toHaveURL('/');
+
+        await cancel.click();
+        await expect(dialog).toBeHidden();
+        await expect(selectDrive).toBeFocused();
+        await expect(page).toHaveURL('/');
+
+        await selectDrive.click();
+        await expect(dialog).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(selectDrive).toBeFocused();
+
+        await selectDrive.click();
+        await dialog.getByRole('button', { name: 'Try preview' }).click();
         await expect(page).toHaveURL(betaUrl);
     });
 

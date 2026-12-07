@@ -103,3 +103,7 @@
     display: flex;
     justify-content: flex-end;
 }
+
+#os6-preview-dialog .modal-footer {
+    gap: 0.75rem;
+}

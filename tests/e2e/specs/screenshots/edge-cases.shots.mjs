@@ -273,6 +273,16 @@ test('unsupported browser', async ({ page }, testInfo) => {
     await shot(page, dir, 'unsupported-browser', testInfo);
 });
 
+test('Kobo OS 6 preview prompt', async ({ page }, testInfo) => {
+    await page.goto('/');
+    await dismissMobileModal(page);
+    await injectMockDevice(page, { firmware: '6.1.12345' });
+    await page.click('#btn-connect');
+    await page.click('#btn-connect-ready');
+    await expect(page.getByRole('dialog', { name: 'Continue in KoboPatch Web UI 2.0?' })).toBeVisible();
+    await shot(page, SCREENSHOT_DIRS.edgeCompatibility, 'os6-preview-prompt', testInfo);
+});
+
 test('incompatible firmware 5.x', async ({ page }, testInfo) => {
     const dir = SCREENSHOT_DIRS.edgeCompatibility;
     await connectToDeviceScreen(page, { firmware: '5.0.0' });
