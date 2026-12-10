@@ -19,6 +19,7 @@ const required = [
     'patches/downloads.json',
     'assets/NickelMenu.tgz',
     'assets/koreader-kobo.zip',
+    'assets/zenos.koplugin.zip',
     'assets/simpleui.koplugin.zip',
     'assets/kobo-core-fonts.zip',
     'assets/kobo-extra-fonts.zip',

@@ -14,7 +14,7 @@ import { AuditLog } from '../kobo/audit-log.js';
 import { DeviceWriter } from '../kobo/device-writer.js';
 import { revertableConfSettings } from '../kobo/configuration.js';
 import { executeNickelMenuFeatureCleanups, executeNickelMenuRemoval } from '../nickelmenu/uninstaller.js';
-import { featuresToInstall, featuresToRemove, alwaysCleanupFeatures, optionalCleanupToRemove } from '../nickelmenu/selection.js';
+import { featureById, featuresToInstall, featuresToRemove, alwaysCleanupFeatures, optionalCleanupToRemove } from '../nickelmenu/selection.js';
 import { featureAnalyticsEvents } from '../nickelmenu/features/index.js';
 import { getExcludeSyncFoldersLine } from '../nickelmenu/installer.js';
 import { CONF_DESC_DEFAULT, CONF_DESC_EXCLUDE_CALIBRE, nickelMenuDownloadVersionNote, nickelMenuCleanupInstructions } from '../shell/instructions.js';
@@ -32,6 +32,12 @@ function downloadCleanupInstructions(state, features, legacyItemsDetected) {
         ...(feature.modifyCleanup || feature.cleanup),
         confReverts: revertableConfSettings(feature, { deviceInfo, features: [] }),
     }));
+    // A manual download cannot probe the Kobo for conflicting plugins.
+    if (state.manualMode) {
+        for (const id of new Set(features.flatMap((feature) => feature.replaces || []))) {
+            cleanups.push(featureById(id).modifyCleanup);
+        }
+    }
     if (state.nmWebuiPresetInstalled) {
         for (const feature of features) {
             if (!feature.reconcilePaths) continue;
@@ -46,7 +52,9 @@ function downloadCleanupInstructions(state, features, legacyItemsDetected) {
         }
     }
     if (legacyItemsDetected && !state.nmKeepLegacyConfig) cleanups.push({ paths: [NM_LEGACY_ITEMS_FILE] });
-    return nickelMenuCleanupInstructions(cleanups);
+    const instructions = nickelMenuCleanupInstructions(cleanups);
+    if (state.manualMode) instructions.push(...features.flatMap((feature) => feature.manualPreparation || []));
+    return instructions;
 }
 
 export async function executeNmInstall({ state, flow, dom, showError }) {

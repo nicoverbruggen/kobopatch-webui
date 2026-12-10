@@ -75,7 +75,7 @@ export function parentIsCovered(parentId, session, selectedIds = session.selecte
  */
 export function featuresToInstall(session, deviceInfo) {
     const selected = NICKELMENU_FEATURES.filter((f) => {
-        if (f.hidden || featureDisabledReason(f, deviceInfo)) return false;
+        if (f.hidden || featureDisabledReason(f, deviceInfo, session)) return false;
         if (f.required) return true;
         return session.selectedFeatureIds.includes(f.id);
     });
@@ -91,7 +91,8 @@ export function featuresToInstall(session, deviceInfo) {
 /**
  * Installed, user-visible features that will be removed by the desired setup.
  *
- * Only ever non-empty when this tool's own preset is on the device. That is the
+ * A selected replacement explicitly removes a conflicting plugin. For all other
+ * removals, this tool's own preset must be on the device. That is the
  * condition under which the feature list is preselected from what is installed,
  * so an unticked box means the user deliberately unticked it. Without the preset
  * nothing is preselected, and treating "installed but unticked" as "remove it"
@@ -99,15 +100,15 @@ export function featuresToInstall(session, deviceInfo) {
  * installed KOReader, say, would lose it the moment they installed anything else.
  */
 export function featuresToRemove(session, deviceInfo) {
-    if (!session.nmWebuiPresetInstalled) return [];
-    const desired = new Set(featuresToInstall(session, deviceInfo).map((feature) => feature.id));
+    const selected = featuresToInstall(session, deviceInfo);
+    const replaced = new Set(selected.flatMap((feature) => feature.replaces || []));
+    const desired = new Set(selected.map((feature) => feature.id));
     // Features can share a mod directory. Keep it while any selected feature
     // still needs it; its generated configuration drops the unselected flags.
     const cleanupGroups = new Set(NICKELMENU_FEATURES.filter((feature) => desired.has(feature.id)).map((feature) => feature.modifyCleanup || feature.cleanup));
     return NICKELMENU_FEATURES.filter(
         (feature) =>
-            !feature.hidden &&
-            !featureDisabledReason(feature, deviceInfo) &&
+            (replaced.has(feature.id) || (session.nmWebuiPresetInstalled && !feature.hidden && !featureDisabledReason(feature, deviceInfo, session))) &&
             session.installedNickelMenuFeatureIds?.includes(feature.id) &&
             !desired.has(feature.id) &&
             (feature.modifyCleanup || feature.cleanup),
@@ -130,7 +131,7 @@ export function featuresToRemove(session, deviceInfo) {
  * A subitem waiting on its parent is not a reason: its whole group is hidden
  * until the parent is covered, so it is never a row the user can look at.
  */
-export function featureDisabledReason(feature, deviceInfo) {
+export function featureDisabledReason(feature, deviceInfo, session) {
     if (feature.disabled) return typeof feature.disabled === 'string' ? feature.disabled : 'Temporarily unavailable.';
     const firmwareReason = featureFirmwareDisabledReason(feature, deviceInfo);
     if (firmwareReason) return firmwareReason;
@@ -142,6 +143,7 @@ export function featureDisabledReason(feature, deviceInfo) {
     if (unsupported) return unsupported;
     const available = typeof feature.available === 'function' ? feature.available(deviceInfo) : feature.available;
     if (available === false) return 'Temporarily unavailable.';
+    if (session) return feature.selectionDisabledReason?.(session);
     return undefined;
 }
 

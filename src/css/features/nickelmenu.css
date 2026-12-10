@@ -205,6 +205,25 @@
     }
 }
 
+.nm-config-help:has(.nm-plugin-preview) {
+    position: relative;
+}
+
+.nm-plugin-preview {
+    display: none;
+    position: absolute;
+    bottom: 100%;
+    right: 0;
+    width: min(13rem, 55vw);
+    height: auto;
+    border: 1px solid var(--border-light);
+    z-index: 1;
+}
+
+.nm-config-help:is(:hover, :focus-visible) .nm-plugin-preview {
+    display: block;
+}
+
 .nm-config-subitem--disabled {
     opacity: 0.6;
     cursor: not-allowed;

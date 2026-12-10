@@ -34,6 +34,7 @@ test('the full catalog maps to the expected event set', () => {
         'add-screensaver',
         'add-sideloaded-mode',
         'add-simpleui',
+        'add-zenos',
     ]);
 });
 

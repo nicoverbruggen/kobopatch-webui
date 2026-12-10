@@ -371,6 +371,13 @@ export function renderNmCheckboxList(container, items) {
                 subHelp.target = '_blank';
                 subHelp.rel = 'noopener';
                 subHelp.title = 'Learn more';
+                if (sub.preview) {
+                    const image = document.createElement('img');
+                    image.src = sub.preview;
+                    image.alt = '';
+                    image.className = 'nm-plugin-preview';
+                    subHelp.append(image);
+                }
                 subHelp.setAttribute('aria-label', `More about ${sub.label}`);
                 subHelp.addEventListener('click', (event) => event.stopPropagation());
                 subRow.appendChild(subHelp);

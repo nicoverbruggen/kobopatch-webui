@@ -159,16 +159,53 @@ function withReadingAppsAvailable(run) {
     }
 }
 
-test('hidden SimpleUI is not installed or removed by stale selections during modification', () => {
-    const sess = session({ selectedFeatureIds: ['koreader', 'simpleui'], installedNickelMenuFeatureIds: ['koreader', 'simpleui'] });
-    const info = { firmware: '4.46.23852' };
-    assert.ok(!featuresToInstall(sess, info).some((feature) => feature.id === 'simpleui'));
-    assert.ok(!featuresToRemove(sess, info).some((feature) => feature.id === 'simpleui'));
+test('ZenOS checks the installed reader and existing interfaces before replacing Simple UI', () => {
+    const zenos = NICKELMENU_FEATURES.find((feature) => feature.id === 'zenos');
+    const original = { available: zenos.available, hidden: zenos.hidden };
+    zenos.hidden = false;
+    zenos.available = true;
+    try {
+        const state = session({
+            nmWebuiPresetInstalled: false,
+            selectedFeatureIds: ['zenos'],
+            installedNickelMenuFeatureIds: ['koreader', 'simpleui'],
+            installedNickelMenuVersions: { koreader: 'v2026.03' },
+        });
+        const info = { firmware: '6.1' };
+        assert.ok(featuresToInstall(state, info).includes(zenos));
+        assert.deepEqual(
+            featuresToRemove(state, info).map((feature) => feature.id),
+            ['simpleui'],
+        );
+        for (const version of ['v2026.02', 'unknown']) {
+            state.installedNickelMenuVersions.koreader = version;
+            assert.ok(!featuresToInstall(state, info).includes(zenos));
+            assert.deepEqual(featuresToRemove(state, info), []);
+        }
+        state.installedNickelMenuVersions.koreader = 'v2026.07.1';
+        for (const conflict of ['legacy-zen-ui', 'project-title']) {
+            state.installedNickelMenuFeatureIds = ['koreader', 'simpleui', conflict];
+            assert.ok(!featuresToInstall(state, info).includes(zenos));
+            assert.deepEqual(featuresToRemove(state, info), []);
+        }
+    } finally {
+        Object.assign(zenos, original);
+    }
+});
+
+test('withheld KOReader interfaces cannot be installed or removed by a saved selection', () => {
+    const ids = ['simpleui', 'zenos'];
+    const state = session({ selectedFeatureIds: ['koreader', ...ids], installedNickelMenuFeatureIds: ['koreader', ...ids] });
+    for (const id of ids) assert.equal(NICKELMENU_FEATURES.find((feature) => feature.id === id).hidden, true);
+    for (const firmware of ['4.46.23852', '6.1']) {
+        assert.ok(!featuresToInstall(state, { firmware }).some((feature) => ids.includes(feature.id)));
+        assert.ok(!featuresToRemove(state, { firmware }).some((feature) => ids.includes(feature.id)));
+    }
 });
 
 test('subFeatures lists the features that declare a given parent', () => {
     const ids = subFeatures('koreader').map((f) => f.id);
-    assert.deepEqual(ids, ['simpleui'], 'SimpleUI is a subitem of KOReader');
+    assert.deepEqual(ids, ['simpleui', 'zenos'], 'SimpleUI is a subitem of KOReader');
     assert.deepEqual(subFeatures('simpleui'), [], 'nesting is one level deep');
 });
 

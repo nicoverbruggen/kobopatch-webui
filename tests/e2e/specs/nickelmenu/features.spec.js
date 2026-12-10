@@ -40,38 +40,153 @@ const {
     goToNmFeatures,
 } = require('../../support/nm-helpers');
 
-test('SimpleUI is not offered or included in a firmware 4 download', async ({ page }) => {
+test('SimpleUI and ZenOS are not offered or included in a firmware 4 download', async ({ page }) => {
     await goToManualMode(page);
     await page.click('input[name="mode"][value="nickelmenu"]');
     await page.click('#btn-mode-next');
     await page.click('#btn-nm-next');
     await page.check('input[name="nm-cfg-koreader"]');
-    await expect(page.locator('input[name="nm-cfg-simpleui"]')).toHaveCount(0);
+    await expect(page.locator('input[name="nm-cfg-simpleui"], input[name="nm-cfg-zenos"]')).toHaveCount(0);
     await page.click('#btn-nm-features-next');
     await skipNmBackup(page);
     await expect(page.locator('#nm-review-list')).not.toContainText('Simple UI');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-nm-download')]);
     const zip = await JSZip.loadAsync(fs.readFileSync(await download.path()));
-    expect(Object.keys(zip.files).some((name) => name.includes('simpleui.koplugin'))).toBe(false);
+    expect(Object.keys(zip.files).some((name) => /(?:simpleui|zenos)\.koplugin/.test(name))).toBe(false);
+});
+
+test.describe('ZenOS when enabled in the catalogue', () => {
+    test.beforeEach(async () => {
+        const { default: zenos } = await import(paths.src('js/nickelmenu/features/zenos/index.js'));
+        test.skip(zenos.hidden, 'ZenOS is withheld from 2.0');
+    });
+
+    test('ZenOS manual download contains the complete plugin and conflict cleanup instructions', async ({ page }) => {
+        await goToManualMode(page);
+        await page.click('input[name="mode"][value="nickelmenu"]');
+        await page.click('#btn-mode-next');
+        await page.selectOption('#nm-manual-firmware', '6');
+        await page.click('#btn-nm-next');
+        const plugin = page.locator('input[name="nm-cfg-zenos"]');
+        await expect(plugin).toBeDisabled();
+        await page.check('input[name="nm-cfg-koreader"]');
+        await expect(plugin).not.toBeChecked();
+        const help = page.getByRole('link', { name: 'More about Install ZenOS' });
+        await help.hover();
+        await expect(help.locator('img')).toBeVisible();
+        expect(await help.locator('img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+        await plugin.check();
+        await page.click('#btn-nm-features-next');
+        await skipNmBackup(page);
+        await expect(page.locator('#nm-review-list')).toContainText('ZenOS');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-nm-download')]);
+        const zip = await JSZip.loadAsync(fs.readFileSync(await download.path()));
+        const upstream = await JSZip.loadAsync(fs.readFileSync(path.join(WEBROOT, 'assets/zenos.koplugin.zip')));
+        for (const file of Object.values(upstream.files).filter((entry) => !entry.dir)) {
+            const installed = zip.file('.adds/koreader/plugins/' + file.name);
+            expect(installed, file.name).not.toBeNull();
+            expect((await installed.async('nodebuffer')).equals(await file.async('nodebuffer')), file.name).toBe(true);
+        }
+        const instructions = await zip.file('instructions.txt').async('string');
+        expect(instructions).toContain('simpleui.koplugin');
+        expect(instructions).toContain('migrate to ZenOS');
+        expect(instructions).toContain('projecttitle.koplugin.disabled');
+    });
+
+    test('ZenOS replaces only conflicting plugins on a connected Kobo with an existing reader', async ({ page }) => {
+        await connectMockDevice(page, {
+            hasKOReader: true,
+            koreaderVersion: 'v2026.07.1',
+            hasSimpleUI: true,
+            extraAddsFiles: [{ path: ['koreader', 'plugins', 'other.koplugin', 'main.lua'], content: 'keep' }],
+        });
+        await goToNmFeatures(page);
+        await expect(page.locator('input[name="nm-cfg-koreader"]')).not.toBeChecked();
+        await page.check('input[name="nm-cfg-zenos"]');
+        await page.click('#btn-nm-features-next');
+        await skipNmBackup(page);
+        await expect(page.locator('#nm-review-kept-list')).toContainText('Simple UI');
+        expect(await mockPathExists(page, '.adds', 'koreader', 'plugins', 'simpleui.koplugin')).toBe(true);
+        await page.click('#btn-nm-write');
+        await expect(page.locator('#step-nm-done')).toBeVisible();
+        const plugins = ['.adds', 'koreader', 'plugins'];
+        expect(await mockPathExists(page, ...plugins, 'zenos.koplugin', 'main.lua')).toBe(true);
+        expect(await mockPathExists(page, ...plugins, 'simpleui.koplugin')).toBe(false);
+        expect(await mockPathExists(page, ...plugins, 'zen_ui.koplugin')).toBe(false);
+        expect(await readMockFile(page, ...plugins, 'other.koplugin', 'main.lua')).toBe('keep');
+    });
+
+    test('ZenOS can use the bundled reader when the existing one is too old', async ({ page }) => {
+        await connectMockDevice(page, { hasKOReader: true, koreaderVersion: 'v2025.10' });
+        await goToNmFeatures(page);
+        const plugin = page.locator('input[name="nm-cfg-zenos"]');
+        await expect(plugin).toBeDisabled();
+        await expect(page.getByText(/Select Install KOReader to install the version/)).toBeVisible();
+        await page.check('input[name="nm-cfg-koreader"]');
+        await expect(plugin).toBeEnabled();
+    });
+
+    for (const [folder, instruction] of [
+        ['zen_ui.koplugin', 'migrate to ZenOS'],
+        ['projecttitle.koplugin', 'projecttitle.koplugin.disabled'],
+    ]) {
+        test(`ZenOS explains how to handle an existing ${folder}`, async ({ page }) => {
+            await connectMockDevice(page, {
+                hasKOReader: true,
+                extraAddsFiles: [{ path: ['koreader', 'plugins', folder, 'main.lua'], content: 'keep' }],
+            });
+            await goToNmFeatures(page);
+            await page.check('input[name="nm-cfg-koreader"]');
+            await expect(page.locator('input[name="nm-cfg-zenos"]')).toBeDisabled();
+            await expect(page.getByText(instruction, { exact: false })).toBeVisible();
+            expect(await readMockFile(page, '.adds', 'koreader', 'plugins', folder, 'main.lua')).toBe('keep');
+        });
+    }
+
+    test('unticking an installed ZenOS plugin keeps KOReader', async ({ page }) => {
+        await connectMockDevice(page, {
+            hasKOReader: true,
+            extraAddsFiles: [
+                { path: ['nm', 'webui-preset'], content: '# Generated by KoboPatch Web UI\n' },
+                { path: ['koreader', 'plugins', 'zenos.koplugin', 'main.lua'], content: 'installed' },
+            ],
+        });
+        await goToNmFeatures(page);
+        const plugin = page.locator('input[name="nm-cfg-zenos"]');
+        await expect(plugin).toBeChecked();
+        await plugin.uncheck();
+        await page.click('#btn-nm-features-next');
+        await skipNmBackup(page);
+        await expect(page.locator('#nm-review-kept-list')).toContainText('ZenOS');
+        await page.click('#btn-nm-write');
+        await expect(page.locator('#step-nm-done')).toBeVisible();
+        expect(await mockPathExists(page, '.adds', 'koreader', 'plugins', 'zenos.koplugin')).toBe(false);
+        expect(await mockPathExists(page, '.adds', 'koreader', 'koreader.sh')).toBe(true);
+    });
 });
 
 for (const keepReader of [true, false]) {
-    test(`a hidden installed SimpleUI plugin is ${keepReader ? 'preserved with' : 'removed with'} KOReader`, async ({ page }) => {
+    test(`installed SimpleUI and ZenOS plugins are ${keepReader ? 'preserved with' : 'removed with'} KOReader`, async ({ page }) => {
         await connectMockDevice(page, {
             hasKOReader: true,
             hasSimpleUI: true,
-            extraAddsFiles: [{ path: ['nm', 'webui-preset'], content: '# Generated by KoboPatch Web UI\n' }],
+            extraAddsFiles: [
+                { path: ['nm', 'webui-preset'], content: '# Generated by KoboPatch Web UI\n' },
+                { path: ['koreader', 'plugins', 'zenos.koplugin', 'main.lua'], content: 'existing ZenOS' },
+            ],
             extraRootFiles: [{ path: ['.kobopatch-webui', 'nickelmenu.json'], content: JSON.stringify({ selected: ['custom-menu', 'koreader', 'simpleui'] }) }],
         });
         const original = await readMockFile(page, '.adds', 'koreader', 'plugins', 'simpleui.koplugin', 'main.lua');
         await goToNmFeatures(page);
-        await expect(page.locator('input[name="nm-cfg-simpleui"]')).toHaveCount(0);
+        await expect(page.locator('input[name="nm-cfg-simpleui"], input[name="nm-cfg-zenos"]')).toHaveCount(0);
         await page.locator('input[name="nm-cfg-koreader"]').setChecked(keepReader);
         await page.click('#btn-nm-features-next');
         await skipNmBackup(page);
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible();
         expect(await mockPathExists(page, '.adds', 'koreader', 'plugins', 'simpleui.koplugin')).toBe(keepReader);
+        expect(await mockPathExists(page, '.adds', 'koreader', 'plugins', 'zenos.koplugin')).toBe(keepReader);
+        if (keepReader) expect(await readMockFile(page, '.adds', 'koreader', 'plugins', 'zenos.koplugin', 'main.lua')).toBe('existing ZenOS');
         if (keepReader) expect(await readMockFile(page, '.adds', 'koreader', 'plugins', 'simpleui.koplugin', 'main.lua')).toBe(original);
     });
 }

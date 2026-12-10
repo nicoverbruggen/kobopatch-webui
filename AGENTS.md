@@ -137,7 +137,7 @@ Removal:
 
 - A subitem's files sit inside its parent's directory, so it declares **no `cleanup` of its own** — only a `modifyCleanup`, so a modify run can drop it while its parent stays installed — and `probes.js` skips any feature with a `parent` when detecting optional cleanups.
 - Removing the parent takes the subitem with it. There is no way to honour keeping one whose directory is being deleted, so it is never offered as a separate removal.
-- There is no compatibility check between a subitem and its parent, because upstream publishes none — SimpleUI declares no supported KOReader version in its `_meta.lua`, README or release notes, and performs no runtime check.
+- ZenOS requires KOReader 2026.03 or newer. A subitem can declare `selectionDisabledReason(session)` to check the installed parent version and conflicting plugins. SimpleUI declares no minimum version.
     - A break after a parent's version is bumped is handled by the maintainer setting `disabled` on the subitem with a reason, not by anything derived.
 
 ### KoboRoot.tgz payloads
@@ -206,7 +206,7 @@ Removal:
 
 ### Installable assets
 
-- `src/assets/` contains external installable assets: NickelMenu (separate firmware 4 and 6 packages), NickelClock, NickelModManager, KOReader, the KOReader SimpleUI plugin, Cadmus, and the two ebook-fonts archives `kobo-core-fonts.zip`/`kobo-extra-fonts.zip`.
+- `src/assets/` contains external installable assets: NickelMenu (separate firmware 4 and 6 packages), NickelClock, NickelModManager, KOReader, the ZenOS and SimpleUI plugins for KOReader, Cadmus, and the two ebook-fonts archives `kobo-core-fonts.zip`/`kobo-extra-fonts.zip`.
 - KOReader has separate `koreader` (OS 4) and `koreader-kobov5` (OS 6) lock entries. Its feature module selects the archive, version and availability from the firmware context. Both install into `.adds/koreader/`.
 - The archives are gitignored. `installables.lock` (committed) pins each one's version/url/sha256.
 - `npm run setup:installables` fetches exactly what the lock pins and verifies the hash. Reproducible.

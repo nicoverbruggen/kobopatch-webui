@@ -14,6 +14,7 @@ import additionalFonts from './additional-fonts/index.js';
 import betterTypography from './better-typography/index.js';
 import cadmus from './cadmus/index.js';
 import koreader from './koreader/index.js';
+import zenos, { zenOSConflicts } from './zenos/index.js';
 import simpleui from './simpleui/index.js';
 import simplifyTabs from './simplify-tabs/index.js';
 import { homeHiders } from './hide-home-content/index.js';
@@ -44,6 +45,8 @@ export const NICKELMENU_FEATURES = [
     // "Alternative reading apps" section.
     koreader,
     simpleui, // a KOReader plugin, listed under it via `parent: 'koreader'`
+    zenos,
+    ...zenOSConflicts,
     cadmus,
     // "Advanced" section — less common power-user options, collapsed by default
     // in the feature selection step.

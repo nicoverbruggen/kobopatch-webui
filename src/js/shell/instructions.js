@@ -193,7 +193,7 @@ export function buildNickelMenuInstructions({
 
     if (cleanupInstructions.length) {
         steps.push([
-            'Remove the following items from your existing setup before copying',
+            'Complete the following steps for your existing setup before copying',
             'the new files. Extracting the ZIP does not remove existing files.',
             'All paths below are relative to the root of your Kobo drive.',
             '',

@@ -118,6 +118,12 @@ const INSTALLABLES = [
         repo: 'doctorhetfield-cmd/simpleui.koplugin',
         match: (n) => n === 'simpleui.koplugin.zip',
     },
+    {
+        name: 'zenos',
+        asset: 'zenos.koplugin.zip',
+        repo: 'xZenLabs/zen-os',
+        match: (name) => name === 'zenos.koplugin.zip',
+    },
     { name: 'cadmus', asset: 'cadmus-kobo.tar.gz', repo: 'OGKevin/cadmus', match: (n) => n === 'cadmus-kobo.tar.gz' },
     {
         // The Kobo (KF) builds of the ebook-fonts collection, split into the

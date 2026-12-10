@@ -32,7 +32,7 @@ async function expectOs6Features(page) {
     ]);
     await expect(page.locator('input[name="nm-cfg-nickelmodmanager"]')).toBeChecked();
     await expect(page.locator('input[name="nm-cfg-custom-menu"]')).toBeChecked();
-    for (const id of ['better-typography', 'nickelclock', 'cadmus', 'simpleui']) {
+    for (const id of ['better-typography', 'nickelclock', 'cadmus', 'simpleui', 'zenos']) {
         await expect(page.locator(`input[name="nm-cfg-${id}"]`)).toHaveCount(0);
     }
 }

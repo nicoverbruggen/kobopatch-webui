@@ -485,7 +485,7 @@ export function initNickelMenuFlow(state) {
             // Everything that can hold a feature back — a maintainer kill switch,
             // too-old firmware, a feature-owned device gate, an unbundled asset —
             // comes back as one reason string.
-            const reason = featureDisabledReason(f, deviceInfo);
+            const reason = featureDisabledReason(f, deviceInfo, state);
             return {
                 name: 'nm-cfg-' + f.id,
                 title: f.title + (f.required ? ' (required)' : ''),
@@ -549,7 +549,7 @@ export function initNickelMenuFlow(state) {
             .map((f) => {
                 // Its own blockers are worth explaining; waiting on the feature
                 // it sits under is not — it is greyed out directly beneath it.
-                const reason = featureDisabledReason(f, deviceInfo);
+                const reason = featureDisabledReason(f, deviceInfo, state);
                 const disabled = Boolean(reason) || !parentIsCovered(parent.id, state);
                 return {
                     name: 'nm-cfg-' + f.id,
@@ -558,6 +558,7 @@ export function initNickelMenuFlow(state) {
                     currentlyInstalled: state.installedNickelMenuFeatureIds.includes(f.id),
                     version: displayVersion(typeof f.version === 'function' ? f.version(deviceInfo) : f.version),
                     hint: f.hint,
+                    preview: f.preview,
                     checked: state.selectedFeatureIds.includes(f.id) && !disabled,
                     disabled,
                     disabledReason: reason,
@@ -590,7 +591,7 @@ export function initNickelMenuFlow(state) {
         const deviceInfo = nickelMenuDeviceInfo(state);
 
         for (const feature of NICKELMENU_FEATURES.filter((f) => f.parent && !f.hidden)) {
-            const reason = featureDisabledReason(feature, deviceInfo);
+            const reason = featureDisabledReason(feature, deviceInfo, state);
             const disabled = Boolean(reason) || !parentIsCovered(feature.parent, state);
 
             const cb = $q(`input[name="nm-cfg-${feature.id}"]`);

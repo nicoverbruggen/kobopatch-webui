@@ -105,6 +105,13 @@
       "url": "https://github.com/nicoverbruggen/NickelHome/releases/download/v0.7/Kobo.tgz",
       "sha256": "77bfd0d933f6c3312bb394ccd0a7d6207be88a02748504e2ab42165ed42fddff",
       "size": 33454
+    },
+    "zenos": {
+      "asset": "zenos.koplugin.zip",
+      "version": "v4.4.1",
+      "url": "https://github.com/xZenLabs/zen-os/releases/download/v4.4.1/zenos.koplugin.zip",
+      "sha256": "4862a84158fe7fd7e75c67070e5b5258151d8f82ac4ffa84e853d5abd61f0483",
+      "size": 5117448
     }
   }
 }

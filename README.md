@@ -111,6 +111,7 @@ Some of these are bundled with the app (see `installables.lock`) rather than dow
 - [NickelClock](https://github.com/shermp/NickelClock) — a clock on the reading screen. _(MIT)_
 - [KOReader](https://github.com/koreader/koreader) — a feature-rich document and e-book reader. _(AGPL-3.0)_
 - [Cadmus](https://github.com/OGKevin/cadmus) — a reading companion app for Kobo, based on [Plato](https://github.com/baskerville/plato). _(AGPL-3.0)_
+- [ZenOS](https://github.com/xZenLabs/zen-os) provides an optional home screen and library for KOReader. Its installer option is withheld from 2.0. The prepared help preview shows the [upstream library screenshot](https://github.com/xZenLabs/zen-os/blob/v4.4.1/images/quickstart/onboarding/library_covers_full.png). _(GPL-3.0)_
 - [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) — a KOReader plugin that adds a home screen, a navigation bar and a status bar. _(MIT)_
 
 **Libraries & tooling**
