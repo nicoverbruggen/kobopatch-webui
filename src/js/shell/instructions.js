@@ -12,6 +12,7 @@
  * tested directly. `date` defaults to "now" but is injectable for tests.
  */
 
+import { nickelMenuPackage } from '../nickelmenu/firmware.js';
 import { minimumSupportedFirmware } from '../kobo/version.js';
 
 // Where to learn how to recover a hard-locked / bricked device. Mirrors the
@@ -72,8 +73,7 @@ function supportedVersions() {
         '',
         ...wrapText(
             `These steps are for Kobo software ${minimumSupportedFirmware} up to the last 4.x release. ` +
-                'Kobo software newer than 4.x is not supported yet. ' +
-                'This includes the 5.x accessibility preview and the recently released 6.0 update. ' +
+                'Custom patches are not available for Kobo OS 5.x or 6.x. ' +
                 'Check the version number before you continue.',
         ),
         '',
@@ -137,22 +137,69 @@ function renderConfBlock(confLine, confSettings) {
     return lines;
 }
 
+export function nickelMenuDownloadVersionNote(deviceInfo = null) {
+    const pkg = nickelMenuPackage(deviceInfo);
+    const supported = pkg.id === 'nickelmenu-qt6' ? 'Kobo OS 6.x' : `Kobo software ${minimumSupportedFirmware} up to the last 4.x release`;
+    return `This package is for ${supported}. It contains .kobo/${pkg.filename}. Do not rename the archive or use it on another firmware family. Check your software version under More > Settings > Device information > Software version.`;
+}
+
+/** The same cleanup guidance is shown on screen and bundled in the ZIP. */
+export function nickelMenuCleanupInstructions(cleanups) {
+    const lines = [];
+    for (const cleanup of cleanups) {
+        for (const entry of cleanup.paths || []) {
+            const path = typeof entry === 'string' ? entry : entry.path.join('/');
+            lines.push(`Delete ${path}${entry.recursive ? ' and everything inside it' : ''}, if present.`);
+        }
+        for (const path of cleanup.removeParentDirsIfEmpty || []) {
+            lines.push(`Delete ${path.join('/')} only if it is empty.`);
+        }
+        for (const { section, key, value, revertTo } of cleanup.confReverts || []) {
+            const action = revertTo === null || revertTo === undefined ? `remove the ${key} line` : `set ${key}=${revertTo}`;
+            lines.push(
+                `In .kobo/Kobo/Kobo eReader.conf, under [${section}], ${action} only if its current value is ${JSON.stringify(value)}. Keep any other value and all unrelated settings.`,
+            );
+        }
+    }
+    return [...new Set(lines)];
+}
+
 /**
  * Build the instructions.txt body for the NickelMenu manual download.
  *
  * @param {object}  ctx
  * @param {string}  ctx.version          App version string.
  * @param {Date}    [ctx.date]           Generation timestamp.
+ * @param {object} [ctx.deviceInfo]     Connected or manually selected firmware.
  * @param {boolean} ctx.isPreset         Whether the curated preset was chosen
  *                                       (only then is the conf step relevant).
  * @param {string}  [ctx.confLine]       The ExcludeSyncFolders line to add.
  * @param {object[]}[ctx.confSettings]   Feature `Kobo eReader.conf` settings.
  * @param {boolean} [ctx.hasExcludeCalibre]
  */
-export function buildNickelMenuInstructions({ version, date = new Date(), isPreset, confLine = '', confSettings = [], hasExcludeCalibre = false } = {}) {
+export function buildNickelMenuInstructions({
+    version,
+    date = new Date(),
+    deviceInfo = null,
+    isPreset,
+    confLine = '',
+    confSettings = [],
+    hasExcludeCalibre = false,
+    cleanupInstructions = [],
+} = {}) {
     const steps = [];
 
     steps.push(['Connect your Kobo via USB so it appears as a removable drive.']);
+
+    if (cleanupInstructions.length) {
+        steps.push([
+            'Remove the following items from your existing setup before copying',
+            'the new files. Extracting the ZIP does not remove existing files.',
+            'All paths below are relative to the root of your Kobo drive.',
+            '',
+            ...cleanupInstructions.map((line) => `- ${line}`),
+        ]);
+    }
 
     if (isPreset) {
         const confBlock = renderConfBlock(confLine, confSettings);
@@ -184,7 +231,20 @@ export function buildNickelMenuInstructions({ version, date = new Date(), isPres
 
     steps.push(['Safely eject the Kobo before unplugging the USB cable — it will', 'reboot and install NickelMenu automatically.']);
 
-    return [header(version, date), '', supportedVersions(), '', disclaimer(), '', heading('Installation steps'), '', renderSteps(steps), ''].join('\n');
+    return [
+        header(version, date),
+        '',
+        heading('Supported software versions'),
+        '',
+        ...wrapText(nickelMenuDownloadVersionNote(deviceInfo)),
+        '',
+        disclaimer(),
+        '',
+        heading('Installation steps'),
+        '',
+        renderSteps(steps),
+        '',
+    ].join('\n');
 }
 
 /**

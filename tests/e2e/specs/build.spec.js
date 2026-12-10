@@ -30,6 +30,15 @@ test.describe('Build output', () => {
         });
     }
 
+    test('version.json identifies the bundle served to the page', async ({ request }) => {
+        const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+        const version = await request.get('/version.json');
+        expect(version.ok()).toBe(true);
+        const { bundle } = await version.json();
+        expect(bundle).toMatch(/^[a-f0-9]{16}$/);
+        expect(html).toContain(`/static/${bundle}/bundle.js`);
+    });
+
     test('an installable archive is immutable only at its content address', async ({ request }) => {
         const { asset, size, version, sha256 } = JSON.parse(fs.readFileSync(path.join(appDir, 'installables.lock'), 'utf8')).installables.nickelmenu;
         const url = `/assets/${asset}`;

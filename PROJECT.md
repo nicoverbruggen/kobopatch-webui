@@ -52,7 +52,7 @@ tools/
   kobopatch-wasm/               # Go/WASM wrapper around kobopatch
 
 scripts/
-  build.mjs                     # Vite production build plus patch ZIPs, worker/WASM placement, fingerprinted asset paths, precompression
+  build.mjs                     # Vite production build plus patch ZIPs, worker/WASM placement, content-addressed assets, precompression
   serve-dist.mjs                # Local static preview server (see "Production Serving")
   verify.mjs                    # Phase runner for `npm run verify` (full) and `npm run test` (--quick subset)
   serve-local.mjs               # Sets up local assets/WASM, then starts Vite dev or the local static preview server
@@ -68,14 +68,12 @@ The JS source lives in `src/js/` as ES modules, organized by role:
 - **`flows/`** — the two main user journeys: NickelMenu and custom patches. Each declares its steps to the step machine and routes its build→write/download tail through the terminal.
 - **`kobo/`** — Kobo device and software metadata modules: File System Access wrapper, firmware URL lookup, version/model parsing, `Kobo eReader.conf` editing helpers, and the on-device audit log (`audit-log.js`) that records install/removal steps to `.kobopatch-webui/log-yy-mm-dd_hh-mm.log` on the connected Kobo, and the eject watch (`eject-watch.js`) that polls a connected device so the NickelMenu done step can react when it goes away.
 - **`patches/`** — custom patch UI and runner modules.
-- **`nickelmenu/`** — NickelMenu domain logic and feature modules. The device-domain reads the flow needs (existing-install, preset-conflict, legacy-items, optional-cleanup, and Kobo-user-count probes) live in `probes.js`; the menu-icon customization dialog and its image processing (canvas resize, SVG→PNG rendering) live in `customization-dialog.js`. The generated config file (written to `.adds/nm/webui-preset`, defined by `NM_ITEMS_FILE`) is assembled at install time from each selected feature's `menuItems` hook (ordered entries), rather than shipped as a static asset; features still inject `experimental:` NickelMenu config lines and device-conditional tweaks via `postProcess`. Features that ship their own KoboRoot.tgz payload (e.g. NickelClock, or Better typography and fixes's bundled rendering-fix mod) declare a `koboRootEntries` hook; `installer.js` merges those tar entries into NickelMenu's base archive (`archive.js` `parseTarGz`/`buildTarGz`, modes preserved) so the device receives one combined `.kobo/KoboRoot.tgz`.
+- **`nickelmenu/`** — NickelMenu domain logic and feature modules. The device-domain reads the flow needs (existing-install, installed-feature, installed-parent, preset-conflict, legacy-items, optional-cleanup, previous-configuration, and Kobo-user-count probes) live in `probes.js`; pure recovery of historical feature, menu, tab and font choices from `.kobopatch-webui/nickelmenu.json` plus the generated preset lives in `previous-configuration.js`. Connected installs are a modify flow: live feature markers are authoritative, currently installed features are preselected, and deselecting one schedules its feature-owned cleanup before the desired setup is written — but only when this tool's own preset is present, since that is what makes an unticked box a deliberate choice. Downloads, payload validation and a configuration read complete before modify cleanup runs. Feature reconciliation runs only for an active Web UI preset; historical selections alone never authorize deletion. Modify downloads include manual cleanup instructions on screen and in the ZIP: feature-owned removal paths, conditional configuration reverts, and dropped font files from the feature’s `reconcilePaths(ctx)` hook. The installer rereads the configuration after cleanup so reverted settings stay reverted. Markerless generated-config features fall back to the manifest only while `.adds/nm/webui-preset` is present. The historical manifest stays separate: it supplies customizations and a manual “Use last configuration” action after removal, embedding normalized custom-icon bytes so a configuration survives NickelMenu removal deleting `.adds/nm`. the menu-icon customization dialog and its image processing (canvas resize, SVG→PNG rendering) live in `customization-dialog.js`. The generated config file (written to `.adds/nm/webui-preset`, defined by `NM_ITEMS_FILE`) is assembled at install time from each selected feature's `menuItems` hook (ordered entries), rather than shipped as a static asset; features still inject `experimental:` NickelMenu config lines and device-conditional tweaks via `postProcess`. Features that ship their own KoboRoot.tgz payload (e.g. NickelClock, or Better typography and fixes's bundled rendering-fix mod) declare a `koboRootEntries` hook; `installer.js` merges those tar entries into NickelMenu's base archive (`archive.js` `parseTarGz`/`buildTarGz`, modes preserved) so the device receives one combined `.kobo/KoboRoot.tgz`.
 - **`workers/`** — Web Worker files loaded at runtime.
 
 The wizard's mutable state is a `Session` (`shell/session.js`) with a declared shape and a single `reset()`/`resetDeviceContext()`; `app.js` augments one instance with the long-lived services (`device`, `patchUI`, `runner`, `nmInstaller`) and the `showError`/`goToModeSelection` callbacks, then passes it to each flow by reference. Flows drive navigation through the step machine (`shell/step-machine.js`): a flow declares an ordered list of step descriptors (`id`, `domId`, `navIndex`, `navLabels`, optional `onEnter`/`back`/`transient`/`recoveryStep`), and `flow.go(id)` / `flow.back()` own the visible step, the back-stack, and the breadcrumb — there are no hand-assembled `setNavStep` + `setNavLabels` + `showStep` triples. `navIndex`/`navLabels` may be functions of the session so a step's breadcrumb position adapts to the active label set (e.g. the shorter manual-removal variant), and the config step calls `flow.refreshNav()` when a radio changes the label set without advancing. The error screen asks the active flow for its `recoveryTarget()` rather than special-casing one step. The build→result tail — feedback wiring, `flow-end` analytics, ZIP bundling, and the device-write + audit-log + error-routing sequence — is shared via the terminal (`shell/terminal.js`), which both flows construct and configure. Vite bundles the app into `dist/bundle.js`.
 
-Connected-device verification uses the hardware UUID and checks the serial prefix against that model. Matching refurbished serials replace the first character of the canonical prefix with `R`. The Touch A/B also accepts `KG31`. The Glo and original Aura also accept `613` and `514` respectively without the leading `N`. Each hardware entry in `src/js/kobo/version.js` declares a `serialPrefixes` array. The first prefix is canonical for display and refurbished matching. Additional prefixes apply only to that hardware UUID. The original serial is preserved, and firmware lookup still uses the UUID's firmware channel.
-
-When the release site detects Kobo OS 6, the connection flow opens a dialog before navigating to the 2.0 preview. Dismissing it returns to the drive picker step. The preview asks the user to select their Kobo drive again.
+Connected-device verification uses the hardware UUID and checks the serial prefix against that model. Matching refurbished serials replace the first character of the canonical prefix with `R`. The Touch A/B also accepts `KG31`. The Glo and original Aura also accept `613` and `514` respectively without the leading `N`. Each hardware entry in `src/js/kobo/version.js` declares a `serialPrefixes` array. The first prefix is canonical for display and refurbished matching. Additional prefixes apply only to that hardware UUID. The original serial is preserved, and firmware lookup still uses the UUID's firmware channel. Entries with `tolinoModel` also accept T-prefixed serials and display the Tolino name when running Kobo software.
 
 ## File System Access write restrictions
 
@@ -141,7 +139,20 @@ npm run build:wasm    # compiles WASM, copies to dist/wasm/ and src/js/
 
 ### Installable assets (lock-pinned)
 
-NickelMenu, NickelHome, NickelClock, NickelTypeFix, the reading apps (KOReader, Cadmus) and the
+Kobo OS 6 support is limited to NickelMenu (including simplified navigation tabs), NickelHome, NickelModManager, additional fonts and KOReader. Firmware 4 keeps the existing feature catalogue and upstream NickelMenu package. Firmware 6 uses the pinned `nickelmenu-qt6` asset from NickelMenu `fork-v1.4`, written as `.kobo/Kobo.tgz`. Its paths are relative to `/usr/local/Kobo`, so it must not be renamed to `KoboRoot.tgz` or merged with firmware 4 plugins. Installation, removal and manual ZIPs resolve the package through `nickelmenu/firmware.js`. The installer caches each package separately and rejects incompatible feature lists before writing.
+
+Features default to firmware 4 support and opt into other families with `supportedFirmwareMajors`. This gate also prevents a modify run from removing unsupported installed features. The firmware 6 preset omits Invert Display. The OS 6 catalogue hides unavailable features and subitems, with one compatibility note below the list. Additional fonts use the same font picker and write selected TTF files into `fonts/` on OS 4 and OS 6. Connected OS 6 devices skip mode selection and go directly to NickelMenu configuration, with a five-step breadcrumb. Back from configuration returns to the device screen. Continuing from an OS 6 device opens a beta warning before configuration. Closing it, pressing Escape or choosing Go back keeps the device screen open. All OS 6 builds are treated as beta until this policy is updated. Manual mode keeps mode selection because the firmware family is not known yet. The 4.46 patch set targets only 4.46.23852; 4.46.23836 is no longer offered because the PIN-dialog patch uses addresses from the latest build. Custom patches remain restricted to the 4.x catalogue; OS 5 and unknown future firmware families remain blocked. Manual NickelMenu downloads have an explicit 4.x/6.x selector, and the selected family appears in the review and installation instructions.
+
+KOReader uses separate lock entries: `koreader` selects upstream `koreader-kobo-*.zip` for OS 4, while `koreader-kobov5` selects upstream `koreader-kobov5-*.zip` for OS 6. Each archive has its own availability, version and checksum. Both install to `.adds/koreader/`; never fall back to the OS 4 archive on OS 6. Both firmware families install `patches/2-webui-os6-exit.lua` through KOReader’s user-patch loader. The filename is retained so upgrades overwrite the earlier OS 6 patch that hid Exit. The patch keeps Exit visible and routes its callback and the parent menu’s hold shortcut through KOReader’s reboot confirmation in both reading and file-browser menus. Cancelling leaves KOReader open; confirming uses its normal state-saving reboot path. Power off and Restart KOReader remain unchanged. The patch only runs on Kobo. It avoids returning directly to Nickel through these menu actions; it does not repair Nickel’s restart or intercept other exit actions. The review explains that Exit asks to restart the Kobo and that the user patch must remain enabled.
+
+SimpleUI is hidden from the install catalogue for 2.0. Existing copies are detected and preserved when modifying KOReader, and removing KOReader also removes its plugins.
+
+NickelHome’s three home-screen hide options support firmware 4 and 6. The `nickelhome` and `nickelhome-qt6` assets have separate packages, versions, availability and caches. Installation merges only the matching archive and writes the selected hide flags, the shared Minimal Home toggle and `.adds/nickel-home/uninstall`. Writing the marker allows reinstalling before a pending removal has rebooted, including when the Qt6 initialization receipt survives. Changing individual hide options keeps the shared mod directory; removing the last option deletes it. The initialization receipt remains for NickelHome to clear when it removes its plugin on reboot.
+
+NickelModManager is an optional Interface Tweaks feature for firmware 4.23.15548 through 4.x and OS 6. Its Qt5 package is merged into `KoboRoot.tgz`; its separate Qt6 package is merged into `Kobo.tgz`. The feature chooses its package, availability and version from the firmware context. It is selected by default on OS 6, with a firmware-specific description explaining restoration after supported firmware updates. Users can untick the manager. Existing configurations keep their recorded selections. Installation detection and removal use only `.adds/nickel-mod-manager/uninstall`. The installer writes this marker so an explicit reinstall cancels a pending removal before reboot; the manager also creates it on first startup. Removing that marker requests removal on reboot and preserves saved mod copies and settings. Users must turn on any mods they want to keep using before removing the manager.
+
+NickelMenu, NickelHome, NickelClock, NickelModManager, NickelTypeFix, the reading apps (KOReader, Cadmus), the
+KOReader SimpleUI plugin and the
 [ebook-fonts](https://github.com/nicoverbruggen/ebook-fonts) collection (a "core" and an "extra"
 archive of Kobo-optimized KF fonts) are downloaded from upstream GitHub releases, not committed.
 `installables.lock` (committed at the repo root) is the single source of truth — it pins each
@@ -176,13 +187,15 @@ Updating an installable is therefore a deliberate, reviewable change (a lock dif
 "latest" pull — and there is no longer a live `update:installables --dist` step on a running
 container (it conflicted with the immutable, version-suffixed asset URLs the CDN caches).
 
-The build derives a **build-time manifest** from the lock — each id's pinned `version` plus whether
+The build derives a **build-time manifest** from the lock — each id's pinned `version`, `sha256` and whether
 its asset is present (`vite.config.mjs` → `installablesManifest()`) — and injects it into the
 bundle via Vite `define` (`globalThis.__INSTALLABLES__`). The app reads it through
 `src/js/nickelmenu/installables.js` (`installableVersion`/`installableAvailable`/`installableAssetUrl`):
 add-on availability and the on-screen version come from the bundle with **no runtime metadata
 fetch** — the per-asset `*-release.json` files no longer exist. Asset downloads use
 `/assets/<file>?v=<SHA-256>` so the URL changes with the archive bytes (see Production Serving).
+
+If an archive is missing or fails the checksum, the page compares its version and bundle hash with `/version.json`. A confirmed deployment change opens the reload prompt before any install files are written.
 
 Small feature-owned NickelMenu assets (preset icons, sample screensavers, and on-device toggle
 scripts) are declared in their feature modules with `new URL('./asset', import.meta.url)` so Vite
@@ -222,6 +235,8 @@ npm run test:patches:check
 npm run screenshots
 npm run validate:dist
 ```
+
+The firmware download URL check retries transient request failures up to three times, with connection and request timeouts. Exhausted retries count as a failed URL; the check continues through the remaining URLs and fails if any are unavailable.
 
 `npm run test:e2e:fresh` removes `dist`, rebuilds the app plus the WASM artifact used by the UI, and then runs Playwright without the standalone WASM integration or patch blacklist checks. This is the preferred verification after feature work.
 
@@ -294,7 +309,7 @@ The installable archives are downloaded from `installables.lock` and checked aga
 
 The hosted build sends a small number of anonymous events to [Umami](https://umami.is) via the
 `track()` wrapper in `src/js/shell/analytics.js`. Tracking is a no-op unless Umami is injected
-server-side (`serve-dist.mjs`), and no personal identifiers are ever sent. The user-facing summary
+at startup, and no personal identifiers are ever sent. The user-facing summary
 lives in the "What is tracked" modal in `src/index.html` — keep it in sync with this list.
 
 Events currently emitted:
@@ -306,6 +321,7 @@ Events currently emitted:
 | `add-koreader` | — | Only when the add-on is part of the install. |
 | `add-nickelclock` | — | Only when installed. |
 | `add-nickeldissolve` | — | Only when the page turn animations mod is installed. |
+| `add-nickelmodmanager` | — | Only when NickelModManager is installed. |
 | `add-nickeltypefix` | — | Only when better typography (NickelTypeFix) is installed. |
 | `add-cadmus` | — | Only when installed. |
 | `add-fonts` | — | Only when the additional fonts are installed. |

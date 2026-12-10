@@ -13,7 +13,8 @@ test('stable landing page', async ({ page }, testInfo) => {
     await page.goto('/');
     await dismissMobileModal(page);
     await expect(page.locator('#step-connect')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Try KoboPatch Web UI 2.0' })).toBeVisible();
+    await expect(page.locator('#firmware-banner')).toHaveCount(0);
+    await expect(page.locator('#preview-banner')).toHaveCount(0);
     await shot(page, SCREENSHOT_DIRS.edgeConnection, 'stable-landing-page', testInfo);
 });
 
@@ -273,23 +274,13 @@ test('unsupported browser', async ({ page }, testInfo) => {
     await shot(page, dir, 'unsupported-browser', testInfo);
 });
 
-test('Kobo OS 6 preview prompt', async ({ page }, testInfo) => {
-    await page.goto('/');
-    await dismissMobileModal(page);
-    await injectMockDevice(page, { firmware: '6.1.12345' });
-    await page.click('#btn-connect');
-    await page.click('#btn-connect-ready');
-    await expect(page.getByRole('dialog', { name: 'Continue in KoboPatch Web UI 2.0?' })).toBeVisible();
-    await shot(page, SCREENSHOT_DIRS.edgeCompatibility, 'os6-preview-prompt', testInfo);
-});
-
 test('incompatible firmware 5.x', async ({ page }, testInfo) => {
     const dir = SCREENSHOT_DIRS.edgeCompatibility;
-    await connectToDeviceScreen(page, { firmware: '5.0.0' });
+    await connectToDeviceScreen(page, { firmware: '5.18.270971' });
     await shot(page, dir, 'incompatible-firmware', testInfo);
 });
 
-// A version below the 4.23 floor gets different wording than a 5.x device.
+// A version below the 4.23 floor gets different wording than a device on an unsupported firmware family.
 test('outdated firmware', async ({ page }, testInfo) => {
     const dir = SCREENSHOT_DIRS.edgeCompatibility;
     await connectToDeviceScreen(page, { firmware: '4.22.99999' });

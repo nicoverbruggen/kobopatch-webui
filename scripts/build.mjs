@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { basename, dirname, extname, join } from 'node:path';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import JSZip from 'jszip';
+import { generateVersion } from './version-generate.mjs';
 
 const appDir = join(import.meta.dirname, '..');
 const srcDir = join(appDir, 'src');
@@ -127,6 +128,15 @@ function copyFingerprintedAssets() {
     }
 }
 
+// Open pages use this file to detect a deployment while downloading an asset.
+async function writeVersionFile(bundleHash) {
+    let versionStr = 'unknown';
+    try {
+        ({ versionStr } = await generateVersion());
+    } catch {}
+    writeFileSync(join(distDir, 'version.json'), JSON.stringify({ version: versionStr, bundle: bundleHash }) + '\n');
+}
+
 function copyWorkerFiles() {
     mkdirSync(join(distDir, 'js', 'workers'), { recursive: true });
 
@@ -163,11 +173,13 @@ async function build() {
     await buildPatchZips();
     copyWorkerFiles();
 
+    const bundleUrl = assetUrl('bundle.js');
     const index = join(distDir, 'index.html');
     const html = readFileSync(index, 'utf8')
-        .replace(/\/?bundle\.js(?:\?[^"]*)?/, assetUrl('bundle.js'))
+        .replace(/\/?bundle\.js(?:\?[^"]*)?/, bundleUrl)
         .replace(/\/?css\/style\.css(?:\?[^"]*)?/, assetUrl('css/style.css'));
     writeFileSync(index, html);
+    await writeVersionFile(bundleUrl.split('/')[2] ?? null);
 
     if (!isDev) {
         precompressDir(distDir);

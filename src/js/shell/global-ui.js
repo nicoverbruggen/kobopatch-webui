@@ -2,21 +2,20 @@
  * global-ui.js — Global app UI that lives outside the wizard flow.
  *
  * Owns the modal dialogs (how-it-works, credits, privacy, hint), the mobile
- * warning dialog, the analytics-gated privacy link, and the build/preview
- * environment pill. None of this participates in step navigation.
+ * warning dialog, the analytics-gated privacy link, the build/preview
+ * environment pill, and the Start Over buttons on the final steps. None of this
+ * participates in step navigation.
  */
 
 import { $, trapFocus } from './dom.js';
 import { isEnabled as analyticsEnabled } from './analytics.js';
-
-export const previewSiteUrl = new URL('https://kp-dev.nicoverbruggen.be/');
 
 function isDevBuild() {
     return typeof globalThis.__DEV_BUILD__ !== 'undefined' && globalThis.__DEV_BUILD__;
 }
 
 function isPreviewDeploy() {
-    return window.location.hostname === previewSiteUrl.hostname;
+    return window.location.hostname === 'kp-dev.nicoverbruggen.be';
 }
 
 function shouldShowPreviewChrome() {
@@ -74,22 +73,14 @@ function showEnvironmentPill() {
 }
 
 function injectPreviewBanner() {
-    if ($('preview-banner')) return;
+    if (!shouldShowPreviewChrome() || $('preview-banner')) return;
 
     const main = $('main-content');
     if (!main) return;
 
-    const preview = shouldShowPreviewChrome();
-    const message = preview
-        ? `<strong>This is a preview version.</strong> You can test upcoming changes here.
-           Visit the <a href="https://kp.nicoverbruggen.be" target="_blank" rel="noopener">stable version</a>
-           instead if you're unsure which one to use.`
-        : `Running the <strong>Kobo OS 6 beta</strong>? <a href="${previewSiteUrl.href}">Try KoboPatch Web UI 2.0</a> for experimental support.`;
-
-    const banner = document.createElement('aside');
-    banner.setAttribute('aria-label', 'Site announcement');
+    const banner = document.createElement('div');
     banner.id = 'preview-banner';
-    banner.className = preview ? 'preview-banner' : 'preview-banner preview-banner--stable';
+    banner.className = 'preview-banner';
     banner.innerHTML = `
         <div class="preview-banner-inner">
             <div class="preview-banner-message">
@@ -101,20 +92,35 @@ function injectPreviewBanner() {
                     </svg>
                 </span>
                 <p class="preview-banner-text">
-                    ${message}
+                    <strong>This is a preview version.</strong> You can test upcoming changes here.
+                    Visit the <a href="https://kp.nicoverbruggen.be" target="_blank" rel="noopener">stable version</a>
+                    instead if you're unsure which one to use.
                 </p>
             </div>
-            <button id="btn-preview-banner-close" class="preview-banner-close" type="button" aria-label="Dismiss announcement">&times;</button>
+            <button id="btn-preview-banner-close" class="preview-banner-close" type="button" aria-label="Dismiss preview banner">&times;</button>
         </div>
     `;
     main.before(banner);
     $('btn-preview-banner-close')?.addEventListener('click', () => {
         banner.remove();
-        main.focus({ preventScroll: true });
+    });
+}
+
+// Every "Start Over" button is a plain page reload, so one delegated handler
+// covers all of them however many steps end up carrying the partial.
+function setupRestartButtons() {
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.restart-button')) location.reload();
     });
 }
 
 export function initGlobalUI() {
+    setupRestartButtons();
+    // The update dialog has no dismiss: reloading is the only way on, so its one
+    // button does exactly that, and Escape (which closes a <dialog> by default)
+    // is refused rather than leaving the user on a page that cannot continue.
+    $('btn-app-updated-reload')?.addEventListener('click', () => location.reload());
+    $('app-updated-dialog')?.addEventListener('cancel', (e) => e.preventDefault());
     const isMobileDevice = navigator.maxTouchPoints > 0 && window.innerWidth < 820;
     if (isMobileDevice) {
         const mobileDialog = $('mobile-dialog');
