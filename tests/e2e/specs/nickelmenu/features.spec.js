@@ -40,6 +40,18 @@ const {
     goToNmFeatures,
 } = require('../../support/nm-helpers');
 
+for (const major of ['4', '6']) {
+    test(`OS ${major} hides Kobalt while keeping KOReader visible`, async ({ page }) => {
+        await goToManualMode(page);
+        await page.click('input[name="mode"][value="nickelmenu"]');
+        await page.click('#btn-mode-next');
+        await page.selectOption('#nm-manual-firmware', major);
+        await page.click('#btn-nm-next');
+        await expect(page.locator('input[name="nm-cfg-koreader"]')).toBeVisible();
+        await expect(page.locator('input[name="nm-cfg-kobalt"]')).toHaveCount(0);
+    });
+}
+
 test('SimpleUI and ZenOS are not offered or included in a firmware 4 download', async ({ page }) => {
     await goToManualMode(page);
     await page.click('input[name="mode"][value="nickelmenu"]');

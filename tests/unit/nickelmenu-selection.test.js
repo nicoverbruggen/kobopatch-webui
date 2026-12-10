@@ -193,6 +193,13 @@ test('ZenOS checks the installed reader and existing interfaces before replacing
     }
 });
 
+test('saved selections cannot install the Kobalt beta placeholder', () => {
+    const state = session({ selectedFeatureIds: ['kobalt'] });
+    for (const firmware of ['4.46.23852', '6.1']) {
+        assert.ok(!featuresToInstall(state, { firmware }).some((feature) => feature.id === 'kobalt'));
+    }
+});
+
 test('withheld KOReader interfaces cannot be installed or removed by a saved selection', () => {
     const ids = ['simpleui', 'zenos'];
     const state = session({ selectedFeatureIds: ['koreader', ...ids], installedNickelMenuFeatureIds: ['koreader', ...ids] });

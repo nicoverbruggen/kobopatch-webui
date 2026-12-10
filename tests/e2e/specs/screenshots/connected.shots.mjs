@@ -247,6 +247,7 @@ test('connected nickelmenu modify', async ({ page }, testInfo) => {
     await expect(page.locator('input[name="nm-cfg-koreader"]')).toBeChecked();
     await expect(page.locator('input[name="nm-cfg-simpleui"]')).toHaveCount(0);
     await expect(page.locator('input[name="nm-cfg-zenos"]')).toHaveCount(0);
+    await expect(page.locator('input[name="nm-cfg-kobalt"]')).toHaveCount(0);
     await shot(page, dir, '02-installed-features', testInfo);
 });
 

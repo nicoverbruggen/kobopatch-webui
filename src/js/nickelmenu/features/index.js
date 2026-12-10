@@ -13,6 +13,7 @@ import nickelclock from './nickelclock/index.js';
 import additionalFonts from './additional-fonts/index.js';
 import betterTypography from './better-typography/index.js';
 import cadmus from './cadmus/index.js';
+import kobalt from './kobalt/index.js';
 import koreader from './koreader/index.js';
 import zenos, { zenOSConflicts } from './zenos/index.js';
 import simpleui from './simpleui/index.js';
@@ -43,6 +44,7 @@ export const NICKELMENU_FEATURES = [
     nickelclock, // merges its own KoboRoot.tgz payload via koboRootEntries
     nickelDissolve, // sits below NickelClock in Reading Experience; merges its own KoboRoot.tgz payload
     // "Alternative reading apps" section.
+    kobalt,
     koreader,
     simpleui, // a KOReader plugin, listed under it via `parent: 'koreader'`
     zenos,
