@@ -1,4 +1,9 @@
 import { koreaderPlugin } from '../koreader-plugin.js';
+import { fetchInstallableAsset, installableAvailable } from '../../installables.js';
+
+const plugin = koreaderPlugin('zenos', 'ZenOS');
+const startupPatch = '2-zen-ui-suppress-startup-alerts.lua';
+const patchPath = ['.adds', 'koreader', 'patches', startupPatch];
 
 const legacyGuide = 'If Zen UI is installed, update it from its settings in KOReader to migrate to ZenOS.';
 const titleGuide = 'If Project: Title is installed, rename its folder from projecttitle.koplugin to projecttitle.koplugin.disabled before installing ZenOS.';
@@ -14,7 +19,19 @@ export const zenOSConflicts = [
 }));
 
 export default {
-    ...koreaderPlugin('zenos', 'ZenOS'),
+    ...plugin,
+    available: () => installableAvailable('zenos') && installableAvailable('zen-startup-patch'),
+    async install(ctx) {
+        const files = await plugin.install(ctx);
+        ctx.progress('Downloading ZenOS startup patch...');
+        const data = await fetchInstallableAsset('zen-startup-patch', startupPatch, { errorPrefix: 'Failed to download the ZenOS startup patch' });
+        files.push({ path: patchPath.join('/'), data });
+        return files;
+    },
+    modifyCleanup: {
+        ...plugin.modifyCleanup,
+        paths: [...plugin.modifyCleanup.paths, { path: patchPath }],
+    },
     hidden: true,
     description: 'An alternative home screen and library for KOReader.',
     hint: 'https://github.com/xZenLabs/zen-os',

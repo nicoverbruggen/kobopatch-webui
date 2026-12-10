@@ -20,6 +20,7 @@ const required = [
     'assets/NickelMenu.tgz',
     'assets/koreader-kobo.zip',
     'assets/zenos.koplugin.zip',
+    'assets/2-zen-ui-suppress-startup-alerts.lua',
     'assets/simpleui.koplugin.zip',
     'assets/kobo-core-fonts.zip',
     'assets/kobo-extra-fonts.zip',

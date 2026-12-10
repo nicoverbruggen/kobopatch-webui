@@ -112,6 +112,13 @@
       "url": "https://github.com/xZenLabs/zen-os/releases/download/v4.4.1/zenos.koplugin.zip",
       "sha256": "4862a84158fe7fd7e75c67070e5b5258151d8f82ac4ffa84e853d5abd61f0483",
       "size": 5117448
+    },
+    "zen-startup-patch": {
+      "asset": "2-zen-ui-suppress-startup-alerts.lua",
+      "version": "v1.0.0",
+      "url": "https://github.com/xZenLabs/zen-startup-patch/releases/download/v1.0.0/2-zen-ui-suppress-startup-alerts.lua",
+      "sha256": "1472f2572cd0e36934b39cc05345245b728976dd7f62d8820c0ae90657129750",
+      "size": 1003
     }
   }
 }

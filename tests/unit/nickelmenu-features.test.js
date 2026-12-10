@@ -9,6 +9,7 @@ import customMenu, { CUSTOM_MENU_ICON_URL, TOGGLE_SCREENSHOTS_SCRIPT_URL } from 
 import cadmus from '../../src/js/nickelmenu/features/cadmus/index.js';
 import { homeHiders, TOGGLE_HIDDEN_HOME_SCRIPT_URL } from '../../src/js/nickelmenu/features/hide-home-content/index.js';
 import koreader from '../../src/js/nickelmenu/features/koreader/index.js';
+import zenos from '../../src/js/nickelmenu/features/zenos/index.js';
 import simpleui from '../../src/js/nickelmenu/features/simpleui/index.js';
 import additionalFonts from '../../src/js/nickelmenu/features/additional-fonts/index.js';
 import betterTypography, { TOGGLE_TYPOGRAPHY_SCRIPT_URL } from '../../src/js/nickelmenu/features/better-typography/index.js';
@@ -376,6 +377,13 @@ test('KOReader requires the package for the chosen firmware and reports its vers
         assert.equal(koreader.version({ firmware: '6.0' }), 'v2');
         await assert.rejects(() => koreader.install({ deviceInfo: { firmware: '4.46' }, progress() {} }), /assets not available/);
     });
+});
+
+test('ZenOS requires both its plugin and the startup patch', async () => {
+    const bundled = { available: true };
+    await withManifest({ zenos: bundled }, () => assert.equal(zenos.available(), false));
+    await withManifest({ 'zen-startup-patch': bundled }, () => assert.equal(zenos.available(), false));
+    await withManifest({ zenos: bundled, 'zen-startup-patch': bundled }, () => assert.equal(zenos.available(), true));
 });
 
 test("SimpleUI install maps ZIP files into KOReader's plugins directory", async () => {

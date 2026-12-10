@@ -124,6 +124,12 @@ const INSTALLABLES = [
         repo: 'xZenLabs/zen-os',
         match: (name) => name === 'zenos.koplugin.zip',
     },
+    {
+        name: 'zen-startup-patch',
+        asset: '2-zen-ui-suppress-startup-alerts.lua',
+        repo: 'xZenLabs/zen-startup-patch',
+        match: (name) => name === '2-zen-ui-suppress-startup-alerts.lua',
+    },
     { name: 'cadmus', asset: 'cadmus-kobo.tar.gz', repo: 'OGKevin/cadmus', match: (n) => n === 'cadmus-kobo.tar.gz' },
     {
         // The Kobo (KF) builds of the ebook-fonts collection, split into the
