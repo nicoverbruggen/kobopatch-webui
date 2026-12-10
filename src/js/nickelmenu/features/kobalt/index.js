@@ -7,5 +7,5 @@ export default {
     hidden: true, // Withheld until the beta 12 installer is ready.
     available: false,
     default: false,
-    analyticsEvent: null,
+    analyticsEvent: 'add-kobalt',
 };

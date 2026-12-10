@@ -24,6 +24,7 @@ test('the full catalog maps to the expected event set', () => {
         'add-cadmus',
         'add-exclude-calibre',
         'add-fonts',
+        'add-kobalt',
         'add-koreader',
         'add-minimal-home',
         'add-nickelclock',
