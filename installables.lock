@@ -80,10 +80,10 @@
     },
     "nickelmenu-qt6": {
       "asset": "NickelMenu-Qt6.tgz",
-      "version": "fork-v1.4",
-      "url": "https://github.com/nicoverbruggen/NickelMenu/releases/download/fork-v1.4/Kobo.tgz",
-      "sha256": "9d638f260646cf1c1f506c82921d92d482bd33565c84686578d90a7a513de9a4",
-      "size": 73942
+      "version": "fork-v1.5",
+      "url": "https://github.com/nicoverbruggen/NickelMenu/releases/download/fork-v1.5/Kobo.tgz",
+      "sha256": "a0fb20abadcda1bed4b29d1bd351f5f08e64b249d1ad30393f955923079900b8",
+      "size": 74012
     },
     "nickelmodmanager-qt6": {
       "asset": "NickelModManager-Qt6.tgz",
