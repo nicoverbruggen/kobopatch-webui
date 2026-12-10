@@ -66,10 +66,10 @@
     },
     "simpleui": {
       "asset": "simpleui.koplugin.zip",
-      "version": "2.7.5",
-      "url": "https://github.com/doctorhetfield-cmd/simpleui.koplugin/releases/download/2.7.5/simpleui.koplugin.zip",
-      "sha256": "d09143a3c1d6867d8cbcf2f18f8262dde894e11d7412156d50c8784c87beea12",
-      "size": 1803124
+      "version": "3.2.0",
+      "url": "https://github.com/doctorhetfield-cmd/simpleui.koplugin/releases/download/3.2.0/simpleui.koplugin.zip",
+      "sha256": "5bb6c97599e52da0f880466e54c76e382435600ec32cbff86022f7df5412da34",
+      "size": 3519864
     },
     "nickelmodmanager": {
       "asset": "NickelModManager.tgz",
