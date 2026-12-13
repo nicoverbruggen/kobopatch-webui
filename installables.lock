@@ -68,8 +68,8 @@
       "asset": "simpleui.koplugin.zip",
       "version": "3.2.0",
       "url": "https://github.com/doctorhetfield-cmd/simpleui.koplugin/releases/download/3.2.0/simpleui.koplugin.zip",
-      "sha256": "5bb6c97599e52da0f880466e54c76e382435600ec32cbff86022f7df5412da34",
-      "size": 3519864
+      "sha256": "65c564bcd1b0c9014ff32da12dc890b0099c4bc73ee487452a43ce96cd5fc065",
+      "size": 3519964
     },
     "nickelmodmanager": {
       "asset": "NickelModManager.tgz",
