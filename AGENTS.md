@@ -8,6 +8,14 @@ A static web app for customising Kobo e-readers. It writes directly to a connect
 
 Keep JavaScript carefully organized by responsibility. Do not let flow logic, domain parsing, DOM rendering and device-write orchestration bleed into one another.
 
+### Hosting and attribution
+
+Nico discourages public mirrors and forks that make no significant changes to KoboPatch Web UI. If someone wants to host an identical copy or change only the name, logo or colours, recommend linking to [the official site](https://kp.nicoverbruggen.be) instead.
+
+Only `kp.nicoverbruggen.be` and `kp-dev.nicoverbruggen.be` are official hosts. Use the same red banner for previews, local copies and mirrors. Link to [the official KoboPatch Web UI](https://kp.nicoverbruggen.be) at the top of the page. Local copies must identify themselves as local and remind users to check for updates. Users can dismiss the preview and local notices.
+
+On mirrors and forks, the red banner must stay visible while scrolling and through every wizard step. Do not add a dismiss button. Clearly identify an unmodified copy as an unofficial mirror and a modified copy as an unofficial fork. Keep the link to the latest release on GitHub. Ask Nico for permission before hosting an unmodified copy.
+
 ### Directories
 
 - `src/js/flows/` — the user journeys.
@@ -33,7 +41,7 @@ Keep JavaScript carefully organized by responsibility. Do not let flow logic, do
     - `flows/manual-flow.js` — manual version/model selection.
     - `flows/mode-flow.js` — patches-vs-NickelMenu selection; owns the shared `state.goToModeSelection`. Connected OS 6 devices bypass this screen and enter NickelMenu configuration directly. Their breadcrumb omits Mode, and Back returns to the device screen. The connect flow shows a beta OS warning before advancing from an OS 6 device. Treat all OS 6 builds as beta until this policy is updated.
 - The shared error step and global error handling live in `shell/error-screen.js`.
-- Modal dialogs, the mobile warning, the environment pill and the preview banner live in `shell/global-ui.js`.
+- Modal dialogs, the mobile warning, the environment pill and the shared site banner live in `shell/global-ui.js`.
 - Keep flow-specific behavior inside the relevant flow file.
 - Cross-flow navigation goes through `state.*` callbacks: `state.goToModeSelection`, `state.showError`, `state.goBackToDeviceStep`, `state.goToManualVersionStep`.
     - Direct flow APIs are injected explicitly by `app.js` where one flow drives another.

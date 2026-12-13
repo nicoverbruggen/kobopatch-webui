@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { visitHost } from '../../support/hosting.js';
 import {
     shot,
     SCREENSHOT_DIRS,
@@ -10,13 +11,23 @@ import {
 } from '../../support/screenshot-helpers.mjs';
 
 test('stable landing page', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await visitHost(page, 'kp.nicoverbruggen.be');
     await dismissMobileModal(page);
     await expect(page.locator('#step-connect')).toBeVisible();
     await expect(page.locator('#firmware-banner')).toHaveCount(0);
-    await expect(page.locator('#preview-banner')).toHaveCount(0);
+    await expect(page.locator('#site-banner')).toHaveCount(0);
     await shot(page, SCREENSHOT_DIRS.edgeConnection, 'stable-landing-page', testInfo);
 });
+
+for (const host of ['preview', 'local', 'mirror']) {
+    test(`${host} landing page`, async ({ page }, testInfo) => {
+        if (host === 'local') await page.goto('/');
+        else await visitHost(page, host === 'preview' ? 'kp-dev.nicoverbruggen.be' : 'mirror.example');
+        await dismissMobileModal(page);
+        await expect(page.locator('#site-banner')).toBeVisible();
+        await shot(page, SCREENSHOT_DIRS.edgeConnection, `${host}-landing-page`, testInfo);
+    });
+}
 
 test('connected nickelmenu installing (busy indicator)', async ({ page }, testInfo) => {
     const dir = SCREENSHOT_DIRS.connectedNickelMenu;

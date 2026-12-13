@@ -292,6 +292,8 @@ npm run serve:fake-analytics
 
 ## Production Serving
 
+`src/js/shell/global-ui.js` selects one red banner at startup. The stable site has no banner. Users can dismiss the preview warning or the update reminder on localhost and loopback addresses. Mirrors get a persistent notice with no close button. The local and mirror notices link to the official site and the latest GitHub release. Development builds keep the “Under Development” pill and show the notice for their host.
+
 Coolify runs nginx in a non-root container with one worker. The Node and Go toolchains run in the build stage. The runtime starts with a shell script that prepares the homepage and its headers from the deployment environment, then hands off to nginx. Coolify handles TLS and routing, and Cloudflare handles public caching. `npm start`, `npm run serve`, Playwright and screenshots use the local Node server. `npm run dev` uses Vite.
 
 - **Static file delivery.** nginx uses `sendfile` and serves precompressed gzip files when the client accepts them. The build skips precompression for already-compressed archives. Archive responses carry `Content-Length` and `no-transform`. Check public headers after deployment because upstream proxies can change encoding or remove the length. The download UI can use the size in `assets/index.json` when the response has no length.

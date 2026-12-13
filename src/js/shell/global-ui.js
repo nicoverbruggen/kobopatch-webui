@@ -2,24 +2,26 @@
  * global-ui.js — Global app UI that lives outside the wizard flow.
  *
  * Owns the modal dialogs (how-it-works, credits, privacy, hint), the mobile
- * warning dialog, the analytics-gated privacy link, the build/preview
- * environment pill, and the Start Over buttons on the final steps. None of this
- * participates in step navigation.
+ * warning dialog, the analytics-gated privacy link, the environment pill,
+ * the site banner, and the Start Over buttons on the final
+ * steps. None of this participates in step navigation.
  */
 
 import { $, trapFocus } from './dom.js';
 import { isEnabled as analyticsEnabled } from './analytics.js';
 
+const officialHost = 'kp.nicoverbruggen.be';
+
 function isDevBuild() {
     return typeof globalThis.__DEV_BUILD__ !== 'undefined' && globalThis.__DEV_BUILD__;
 }
 
-function isPreviewDeploy() {
-    return window.location.hostname === 'kp-dev.nicoverbruggen.be';
+function hostname() {
+    return window.location.hostname.replace(/\.$/, '');
 }
 
-function shouldShowPreviewChrome() {
-    return isDevBuild() || isPreviewDeploy();
+function isPreviewDeploy() {
+    return hostname() === 'kp-dev.nicoverbruggen.be';
 }
 
 function setupDialog(dialogId, openBtnId, closeBtnId) {
@@ -72,38 +74,52 @@ function showEnvironmentPill() {
     pill.hidden = false;
 }
 
-function injectPreviewBanner() {
-    if (!shouldShowPreviewChrome() || $('preview-banner')) return;
+function showSiteBanner() {
+    const host = hostname();
+    if (isPreviewDeploy() || (host === officialHost && isDevBuild())) {
+        injectBanner(
+            `<strong>This is a preview version.</strong> You can test upcoming changes here.
+            Visit the <a href="https://${officialHost}" target="_blank" rel="noopener">stable version</a>
+            instead if you're unsure which one to use.`,
+            { dismissible: true },
+        );
+        return;
+    }
+    if (host === officialHost) return;
 
+    const local = host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(host);
+    const release = '<a href="https://github.com/nicoverbruggen/kobopatch-webui/releases/latest" target="_blank" rel="noopener">latest release on GitHub</a>';
+    const site = `<a href="https://${officialHost}" target="_blank" rel="noopener">official website</a>`;
+    const message = local
+        ? `<strong>You're running a local copy of KoboPatch Web UI.</strong> Make sure you're using the ${release} or visit the ${site}.`
+        : `<strong>This is an unofficial mirror of KoboPatch Web UI.</strong> Check the ${release} or the ${site}.`;
+    injectBanner(message, { dismissible: local });
+}
+
+function injectBanner(message, { dismissible }) {
     const main = $('main-content');
-    if (!main) return;
+    if (!main || $('site-banner')) return;
 
-    const banner = document.createElement('div');
-    banner.id = 'preview-banner';
-    banner.className = 'preview-banner';
+    const banner = document.createElement('aside');
+    banner.id = 'site-banner';
+    banner.className = dismissible ? 'site-banner' : 'site-banner site-banner--persistent';
     banner.innerHTML = `
-        <div class="preview-banner-inner">
-            <div class="preview-banner-message">
-                <span class="preview-banner-icon" aria-hidden="true">
+        <div class="site-banner-inner">
+            <div class="site-banner-message">
+                <span class="site-banner-icon" aria-hidden="true">
                     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M10 2.5 18 17.5H2z"></path>
                         <path d="M10 7v4.5"></path>
                         <path d="M10 14.5h.01"></path>
                     </svg>
                 </span>
-                <p class="preview-banner-text">
-                    <strong>This is a preview version.</strong> You can test upcoming changes here.
-                    Visit the <a href="https://kp.nicoverbruggen.be" target="_blank" rel="noopener">stable version</a>
-                    instead if you're unsure which one to use.
-                </p>
+                <p class="site-banner-text">${message}</p>
             </div>
-            <button id="btn-preview-banner-close" class="preview-banner-close" type="button" aria-label="Dismiss preview banner">&times;</button>
+            ${dismissible ? '<button class="site-banner-close" type="button" aria-label="Dismiss banner">&times;</button>' : ''}
         </div>
     `;
+    banner.querySelector('.site-banner-close')?.addEventListener('click', () => banner.remove());
     main.before(banner);
-    $('btn-preview-banner-close')?.addEventListener('click', () => {
-        banner.remove();
-    });
 }
 
 // Every "Start Over" button is a plain page reload, so one delegated handler
@@ -146,5 +162,5 @@ export function initGlobalUI() {
 
     setupTheme();
     showEnvironmentPill();
-    injectPreviewBanner();
+    showSiteBanner();
 }

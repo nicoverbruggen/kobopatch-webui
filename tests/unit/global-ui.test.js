@@ -87,10 +87,11 @@ async function withChromeDom(hostname, run) {
 test('preview host shows both the preview pill and banner', async () => {
     await withChromeDom('kp-dev.nicoverbruggen.be', async (document) => {
         const pill = document.getElementById('env-pill');
-        const banner = document.getElementById('preview-banner');
+        const banner = document.getElementById('site-banner');
 
         assert.equal(pill.hidden, false);
         assert.equal(pill.textContent, 'Preview');
+        assert.match(banner.textContent, /This is a preview version/);
         assert.equal(document.getElementById('firmware-banner'), null);
         assert.equal(banner.hidden, false);
     });
@@ -98,35 +99,59 @@ test('preview host shows both the preview pill and banner', async () => {
 
 test('preview banner can be dismissed', async () => {
     await withChromeDom('kp-dev.nicoverbruggen.be', async (document) => {
-        const banner = document.getElementById('preview-banner');
-        document.getElementById('btn-preview-banner-close').click();
-        assert.equal(document.getElementById('preview-banner'), null);
-        assert.ok(banner);
+        document.querySelector('#site-banner button').click();
+        assert.equal(document.getElementById('site-banner'), null);
     });
 });
 
-test('dev builds show the dev pill and preview banner on non-preview hosts', async () => {
+test('dev builds keep the dev pill and show only the notice for their host', async () => {
     globalThis.__DEV_BUILD__ = true;
 
     try {
         await withChromeDom('localhost', async (document) => {
             const pill = document.getElementById('env-pill');
-            const banner = document.getElementById('preview-banner');
 
             assert.equal(pill.hidden, false);
             assert.equal(pill.textContent, 'Under Development');
-            assert.equal(document.getElementById('firmware-banner'), null);
-            assert.equal(banner.hidden, false);
+            assert.equal(document.querySelectorAll('.site-banner').length, 1);
+            assert.match(document.getElementById('site-banner').textContent, /local copy/);
+        });
+        await withChromeDom('mirror.example', (document) => {
+            assert.equal(document.querySelectorAll('.site-banner').length, 1);
+            assert.match(document.getElementById('site-banner').textContent, /unofficial mirror/);
+            assert.equal(document.querySelector('#site-banner button'), null);
         });
     } finally {
         delete globalThis.__DEV_BUILD__;
     }
 });
 
-test('stable hosts show neither a preview banner nor a firmware banner', async () => {
+test('the official site has no banners', async () => {
     await withChromeDom('kp.nicoverbruggen.be', async (document) => {
-        assert.equal(document.getElementById('preview-banner'), null);
+        assert.equal(document.getElementById('site-banner'), null);
         assert.equal(document.getElementById('env-pill').hidden, true);
         assert.equal(document.getElementById('firmware-banner'), null);
     });
+});
+
+test('localhost names and loopback addresses get the local update reminder', async () => {
+    for (const host of ['localhost:8888', 'app.localhost.', '127.0.0.1', '127.0.0.2', '[::1]:8888']) {
+        await withChromeDom(host, (document) => {
+            const banner = document.getElementById('site-banner');
+            assert.match(banner.textContent, /local copy of KoboPatch Web UI/, host);
+            assert.match(banner.textContent, /latest release on GitHub/, host);
+            banner.querySelector('button').click();
+            assert.equal(banner.isConnected, false, host);
+        });
+    }
+});
+
+test('other hosts, including lookalikes, get the mirror notice', async () => {
+    for (const host of ['mirror.example', 'kp.nicoverbruggen.be.example', 'localhost.example', '127.0.0.1.example', '192.168.1.1']) {
+        await withChromeDom(host, (document) => {
+            const banner = document.getElementById('site-banner');
+            assert.match(banner.querySelector('strong').textContent, /unofficial mirror of KoboPatch Web UI/, host);
+            assert.equal(banner.querySelector('button'), null);
+        });
+    }
 });

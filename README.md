@@ -42,6 +42,8 @@ You can combine this with option A, if you'd like, but this is a more involved p
 
 **Want to patch your device?** You don't need to set this project up yourself. I'm hosting the project here: [kp.nicoverbruggen.be](https://kp.nicoverbruggen.be).
 
+If you want to host an unmodified copy of KoboPatch Web UI, please ask my permission first. If you host a mirror or fork, please keep a clear notice at the top of every page that identifies your copy as an unofficial mirror or fork and links back to [the official site](https://kp.nicoverbruggen.be).
+
 Please read the instructions carefully. I've done my best to make this as user-friendly and safe as possible, but there's always a small risk when applying custom mods to your devices.
 
 Here's the obligatory legal disclaimer:

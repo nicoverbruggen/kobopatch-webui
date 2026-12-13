@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { visitHost } = require('../../support/hosting');
 
 // Behavioural coverage for the global shell UI that lives outside the wizard
 // flow (src/js/shell/global-ui.js): the footer modal dialogs and their focus
@@ -7,11 +8,54 @@ const { test, expect } = require('@playwright/test');
 // the iPadOS/Safari connect gating in src/js/flows/connect-flow.js. All of this
 // is reachable on the landing page without a device or firmware.
 test.describe('Global shell UI', () => {
-    test('stable builds have no top banner', async ({ page }) => {
-        await page.goto('/');
+    test('the official site has no top banner', async ({ page }) => {
+        await visitHost(page, 'kp.nicoverbruggen.be');
         await expect(page.locator('#step-connect')).toBeVisible();
+        await expect(page.locator('#site-banner')).toHaveCount(0);
         await expect(page.locator('#firmware-banner')).toHaveCount(0);
-        await expect(page.locator('#preview-banner')).toHaveCount(0);
+    });
+
+    for (const [name, host, heading] of [
+        ['preview', 'kp-dev.nicoverbruggen.be', 'This is a preview version.'],
+        ['local', 'localhost', "You're running a local copy of KoboPatch Web UI."],
+        ['mirror', 'mirror.example', 'This is an unofficial mirror of KoboPatch Web UI.'],
+    ]) {
+        test(`the ${name} site shows the red banner with the correct links and dismissal behaviour`, async ({ page }) => {
+            if (host === 'localhost') await page.goto('/');
+            else await visitHost(page, host);
+
+            const banner = page.locator('#site-banner');
+            await expect(banner).toBeInViewport();
+            await expect(banner).toHaveCSS('background-color', 'rgb(185, 28, 28)');
+            await expect(banner.locator('strong')).toHaveText(heading);
+            const site = name === 'preview' ? 'stable version' : 'official website';
+            await expect(banner.getByRole('link', { name: site })).toHaveAttribute('href', 'https://kp.nicoverbruggen.be');
+            if (name !== 'preview') {
+                await expect(banner.getByRole('link', { name: 'latest release on GitHub' })).toHaveAttribute(
+                    'href',
+                    'https://github.com/nicoverbruggen/kobopatch-webui/releases/latest',
+                );
+            }
+            if (name === 'mirror') {
+                await expect(banner.getByRole('button')).toHaveCount(0);
+            } else {
+                await banner.getByRole('button', { name: 'Dismiss banner' }).click();
+                await expect(banner).toHaveCount(0);
+            }
+        });
+    }
+
+    test('the mirror notice stays at the top across wizard steps and scrolling', async ({ page }) => {
+        await page.setViewportSize({ width: 393, height: 480 });
+        await visitHost(page, 'mirror.example');
+        const banner = page.locator('#site-banner');
+        await expect(banner).toHaveText('This is an unofficial mirror of KoboPatch Web UI. Check the latest release on GitHub or the official website.');
+        await page.locator('#btn-manual').click();
+        await expect(page.locator('#step-mode')).toBeVisible();
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        await expect(banner).toBeInViewport({ ratio: 1 });
+        expect((await banner.boundingBox()).y).toBe(0);
     });
 
     for (const platform of ['Linux x86_64', 'Windows NT 10.0']) {
