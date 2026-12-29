@@ -409,12 +409,14 @@ test.describe('NickelMenu — removal', () => {
     test('with device — Better typography is detected by the conf setting and reverts only the WebKit tweak', async ({ page }) => {
         test.skip(!hasNickelMenuAssets(), 'NickelMenu assets not found in webroot');
 
-        // NickelMenu installed, with the typography-fixes settings already applied
-        // and the NickelTypeFix mod on device.
         await connectMockDevice(page, {
             hasNickelMenu: true,
             eReaderConf: '[General]\nsome=setting\n[Reading]\nwebkitTextRendering=optimizeLegibility\nreadingAlignment=Left\nreadingFontFamily=KF Libron\n',
-            extraAddsFiles: [{ path: ['nickel-type-fix', 'uninstall'], content: 'Delete this file...' }],
+            extraAddsFiles: [
+                { path: ['nickel-fix', 'uninstall'], content: 'Keep installed' },
+                { path: ['nickel-fix', 'config'], content: 'nf_wifi_idle:0' },
+                { path: ['nickel-type-fix', 'config'], content: 'ntf_vertfix:0' },
+            ],
         });
 
         await page.click('#btn-device-next');
@@ -425,11 +427,11 @@ test.describe('NickelMenu — removal', () => {
         // Detected via its conf setting, offered for removal with its own label.
         await expect(page.locator('#nm-uninstall-options')).not.toBeHidden();
         await expect(page.locator('input[name="nm-uninstall-better-typography"]')).toBeChecked();
-        await expect(page.locator('#nm-uninstall-options')).toContainText('Remove better typography and fixes');
+        await expect(page.locator('#nm-uninstall-options')).toContainText('Remove the typography setting and toggle');
 
         await page.click('#btn-nm-next');
         await skipNmBackup(page);
-        await expect(page.locator('#nm-review-list')).toContainText('Better typography and fixes');
+        await expect(page.locator('#nm-review-list')).toContainText('Better typography');
 
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 30_000 });
@@ -440,38 +442,35 @@ test.describe('NickelMenu — removal', () => {
         expect(conf).toContain('readingAlignment=Left');
         expect(conf).toContain('readingFontFamily=KF Libron');
 
-        // NickelTypeFix uninstalls via uninstall_xflag (like NickelClock): deleting
-        // .adds/nickel-type-fix clears the onboard footprint, and the now-missing
-        // marker triggers the mod's self-uninstall on the next reboot.
-        expect(await mockPathExists(page, '.adds', 'nickel-type-fix')).toBe(false);
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'config')).toBe('nf_wifi_idle:0');
+        expect(await readMockFile(page, '.adds', 'nickel-type-fix', 'config')).toBe('ntf_vertfix:0');
     });
 
-    test('with device — Better typography is detected by the NickelTypeFix directory alone', async ({ page }) => {
-        test.skip(!hasNickelMenuAssets(), 'NickelMenu assets not found in webroot');
-
-        // No webkitTextRendering in the conf (e.g. the user toggled it off on
-        // device), but the mod is installed — the directory alone must surface
-        // the typography-fixes removal option.
+    test('an independent NickelFix install and legacy settings do not imply a Web UI typography install', async ({ page }) => {
         await connectMockDevice(page, {
             hasNickelMenu: true,
             eReaderConf: '[General]\nsome=setting\n',
-            extraAddsFiles: [{ path: ['nickel-type-fix', 'uninstall'], content: 'Delete this file...' }],
+            extraAddsFiles: [
+                { path: ['nickel-fix', 'uninstall'], content: 'Keep installed' },
+                { path: ['nickel-fix', 'config'], content: 'nf_wifi_idle:0' },
+                { path: ['nickel-type-fix', 'config'], content: 'ntf_vertfix:0' },
+            ],
         });
 
         await page.click('#btn-device-next');
         await page.click('input[name="mode"][value="nickelmenu"]');
         await page.click('#btn-mode-next');
         await page.click('input[name="nm-option"][value="remove"]');
-
-        await expect(page.locator('#nm-uninstall-options')).not.toBeHidden();
-        await expect(page.locator('input[name="nm-uninstall-better-typography"]')).toBeChecked();
-
+        await expect(page.locator('input[name="nm-uninstall-better-typography"]')).toHaveCount(0);
         await page.click('#btn-nm-next');
         await skipNmBackup(page);
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 30_000 });
 
-        expect(await mockPathExists(page, '.adds', 'nickel-type-fix')).toBe(false);
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'config')).toBe('nf_wifi_idle:0');
+        expect(await readMockFile(page, '.adds', 'nickel-type-fix', 'config')).toBe('ntf_vertfix:0');
     });
 
     test('with device — Better typography and fixes is left alone when removal is unchecked', async ({ page }) => {

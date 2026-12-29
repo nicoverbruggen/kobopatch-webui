@@ -214,7 +214,12 @@ export class NickelMenuInstaller {
      * @param {function} progressFn
      * @returns {{ path: string, data: Uint8Array|string }[]}
      */
-    async collectFiles(features, progressFn, deviceInfo = null, { menuCustomization = null, tabsCustomization = null, fontsCustomization = null } = {}) {
+    async collectFiles(
+        features,
+        progressFn,
+        deviceInfo = null,
+        { device = null, menuCustomization = null, tabsCustomization = null, fontsCustomization = null } = {},
+    ) {
         let files = [];
         const featureFiles = {};
 
@@ -227,9 +232,10 @@ export class NickelMenuInstaller {
             if (!feature.install) continue;
             const ctx = createContext(progressFn, deviceInfo, features, { menuCustomization, tabsCustomization, fontsCustomization, assetCache });
             progressFn(`Setting up: ${feature.title}...`);
-            const result = await feature.install(ctx);
+            const result = await feature.install({ ...ctx, device });
             files.push(...result);
-            featureFiles[feature.id] = result.map((f) => f.path);
+            // A config seeded on first install belongs to the user.
+            featureFiles[feature.id] = result.filter((f) => !f.createOnly).map((f) => f.path);
         }
 
         // De-duplicate shared install files by path — e.g. several home-content
@@ -284,7 +290,12 @@ export class NickelMenuInstaller {
             progressFn('Preparing Kobo eReader.conf...');
             eReaderConfData = await this.buildEReaderConfData(device, features, fontsCustomization);
 
-            const result = await this.collectFiles(features, progressFn, device.deviceInfo, { menuCustomization, tabsCustomization, fontsCustomization });
+            const result = await this.collectFiles(features, progressFn, device.deviceInfo, {
+                device,
+                menuCustomization,
+                tabsCustomization,
+                fontsCustomization,
+            });
             collectedFiles = result.files;
             featureFiles = result.featureFiles;
         }
@@ -310,7 +321,8 @@ export class NickelMenuInstaller {
             // file ahead of the device, sitting at 100% while the last one goes.
             const total = collectedFiles.length;
             for (let i = 0; i < total; i++) {
-                const { path, data } = collectedFiles[i];
+                const { path, data, createOnly } = collectedFiles[i];
+                if (createOnly && (await device.pathExists(path.split('/')))) continue;
                 const fileData = typeof data === 'string' ? new TextEncoder().encode(data) : data;
                 await device.writeFile(path.split('/'), fileData);
                 audit?.record(`Wrote ${path} (${fileData.length} bytes)`);

@@ -58,7 +58,7 @@ test('featureVersion prefers the version a feature declares over its id lookup',
     try {
         globalThis.__INSTALLABLES__ = { koreader: { version: 'v2026.07.1', available: true } };
         assert.equal(featureVersion({ id: 'koreader' }), 'v2026.07.1');
-        // better-typography ships NickelTypeFix, so its id is not the installable's.
+        // better-typography ships NickelFix, so its id is not the installable's.
         assert.equal(featureVersion({ id: 'better-typography', version: () => 'v0.7' }), 'v0.7');
         assert.equal(featureVersion({ id: 'exclude-calibre' }), null);
     } finally {

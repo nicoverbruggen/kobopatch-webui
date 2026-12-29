@@ -188,11 +188,11 @@ test.describe('NickelMenu — install', () => {
         await page.click('#btn-nm-backup-next');
 
         // Review step. The default preset keeps Better typography and fixes selected, so
-        // its NickelTypeFix notice is the one notice shown.
+        // its NickelFix notice is the one notice shown.
         await expect(page.locator('#step-nm-review')).not.toBeHidden();
         await expect(page.locator('#nm-review-list')).toContainText('NickelMenu');
         await expect(page.locator('#nm-review-list')).toContainText('additional fonts', { ignoreCase: true });
-        await expect(page.locator('#nm-review-notices')).toContainText('NickelTypeFix');
+        await expect(page.locator('#nm-review-notices')).toContainText('NickelFix');
 
         // Write button should be hidden in manual mode
         await expect(page.locator('#btn-nm-write')).toBeHidden();

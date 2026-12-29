@@ -12,7 +12,7 @@ import { RecordingDevice, bytes, createInstaller, createProgressRecorder } from 
 
 // The mod's published KoboRoot.tgz layout: the NickelHook plugin plus the
 // .adds/nickel-dissolve marker whose *absence* triggers self-uninstall
-// (an uninstall_xflag, the same shape as NickelTypeFix and NickelClock).
+// (an uninstall_xflag, the same shape as NickelFix and NickelClock).
 const nickelDissolveEntries = [
     { path: 'mnt/onboard/.adds/nickel-dissolve/uninstall', data: bytes('Delete this file...'), mode: 0o644 },
     { path: 'usr/local/Kobo/imageformats/libnickeldissolve.so', data: bytes('dissolve plugin'), mode: 0o755 },

@@ -10,7 +10,7 @@ import { RecordingDevice, bytes, createInstaller, createProgressRecorder } from 
 
 // The mod's published KoboRoot.tgz layout: the NickelHook plugin plus the
 // .adds/nickel-cover-fix marker whose *absence* triggers self-uninstall
-// (an uninstall_xflag, the same shape as NickelTypeFix and NickelClock).
+// (an uninstall_xflag, the same shape as NickelFix and NickelClock).
 const nickelCoverFixEntries = [
     { path: 'mnt/onboard/.adds/nickel-cover-fix/uninstall', data: bytes('Delete this file...'), mode: 0o644 },
     { path: 'usr/local/Kobo/imageformats/libnickelcoverfix.so', data: bytes('cover fix plugin'), mode: 0o755 },

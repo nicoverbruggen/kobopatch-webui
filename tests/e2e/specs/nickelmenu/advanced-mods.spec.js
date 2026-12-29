@@ -83,7 +83,7 @@ test.describe('NickelMenu — Advanced mods', () => {
         await expect(row.locator('a.nm-config-help')).toHaveAttribute('href', 'https://github.com/nicoverbruggen/NickelCoverFix');
 
         await page.uncheck('input[name="nm-cfg-additional-fonts"]');
-        // Better typography and fixes would merge NickelTypeFix into the archive too;
+        // Better typography and fixes would merge NickelFix into the archive too;
         // deselect it so the merge is exactly NickelMenu + NickelCoverFix.
         await page.uncheck('input[name="nm-cfg-better-typography"]');
         await page.check('input[name="nm-cfg-nickelcoverfix"]');

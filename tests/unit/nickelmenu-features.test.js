@@ -184,10 +184,10 @@ test('Additional Fonts cleanup detects any Regular weight and removes every cata
 test('Better typography and fixes exposes label and version', async () => {
     assert.equal(betterTypography.title, 'Better typography and fixes');
 
-    await withManifest({ nickeltypefix: { version: 'v0.3', available: true } }, () => {
+    await withManifest({ nickelfix: { version: 'v0.3', available: true } }, () => {
         assert.equal(betterTypography.version(), 'v0.3');
     });
-    await withManifest({ nickeltypefix: { version: 'v0.3', available: false } }, () => {
+    await withManifest({ nickelfix: { version: 'v0.3', available: false } }, () => {
         assert.equal(betterTypography.version(), null);
     });
 });
@@ -291,16 +291,12 @@ test('Cadmus contributes its launcher entry at the top of the menu', () => {
     ]);
 });
 
-test('Better typography and fixes cleanup removes the toggle script, NickelTypeFix, and the WebKit setting', () => {
+test('Better typography cleanup only owns the toggle script and WebKit setting', () => {
     const { cleanup } = betterTypography;
-
+    const toggle = ['.adds', 'nm', 'scripts', 'toggle_typography.sh'];
     assert.equal(cleanup.mode, 'optional');
-    // The toggle script is cleaned up by explicit path (alongside NM recursive
-    // .adds/nm deletion) for robustness; NickelTypeFix is removed by deleting
-    // its directory (its uninstall_xflag makes the mod self-remove on reboot).
-    // Detection is the revertable conf setting or the mod's directory.
-    assert.deepEqual(cleanup.paths, [{ path: ['.adds', 'nm', 'scripts', 'toggle_typography.sh'] }, { path: ['.adds', 'nickel-type-fix'], recursive: true }]);
-    assert.deepEqual(cleanup.detect, [['.adds', 'nickel-type-fix']]);
+    assert.deepEqual(cleanup.paths, [{ path: toggle }]);
+    assert.deepEqual(cleanup.detect, [toggle]);
     assert.equal(cleanup.detectConf, undefined);
     assert.equal(cleanup.revertConf, undefined);
     assert.deepEqual(revertableConfSettings(betterTypography), [

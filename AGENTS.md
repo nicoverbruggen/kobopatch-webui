@@ -105,6 +105,7 @@ Metadata:
 
 - Every hook receives a context object that always includes `deviceInfo` and the selected `features`, so features can adapt to the connected Kobo and to what else is being installed.
 - Installer-time hooks (`install`, `postProcess`, `menuItems`, `koboRootEntries`) additionally get `bundledAsset` and `progress` — except `menuItems`, which only needs `deviceInfo`/`features`.
+- `install` receives `device` for preflight reads on a connected Kobo and `null` for a manual download. Return files with `createOnly: true` to seed missing user settings. The installer checks again before writing and keeps these files out of the feature's manifest.
 - `install()` returns `{ path, data }` file descriptors the installer writes.
     - A descriptor's file name must avoid the extensions Chromium's File System Access API refuses to create, such as `.ini` (see "File System Access write restrictions" in PROJECT.md).
     - Payloads that must land at such a path go through `koboRootEntries` instead.
@@ -163,7 +164,8 @@ Removal:
     - add the asset to `tools/installables/installables.mjs`,
     - gate it with a runtime `available` check in `flows/nickelmenu-flow.js`, which reads the baked-in `installablesManifest()` and flips each matching feature's `available`/`version`, like the reading apps,
     - keep it out of any preset-conflict list it can coexist with.
-- A payload folded into a feature that must stay available without it self-gates inside `koboRootEntries`, returning no entries when the deployment lacks the asset, rather than flipping feature-level `available`. (Better typography and fixes bundles NickelTypeFix, but its conf settings and toggle work on their own.)
+- A payload folded into a feature that must stay available without it self-gates inside `koboRootEntries`, returning no entries when the deployment lacks the asset, rather than flipping feature-level `available`. (Better typography and fixes bundles NickelFix, but its conf settings and toggle work on their own.)
+- Keep NickelFix installed when removing Better typography or NickelMenu. Neither settings folder nor the `.adds/nickel-fix/uninstall` marker belongs to the preset.
 
 ### The generated NickelMenu config
 

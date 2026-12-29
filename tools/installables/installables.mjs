@@ -66,20 +66,20 @@ const INSTALLABLES = [
     {
         // Upstream publishes a bare KoboRoot.tgz; stored under a distinct local
         // name so it can't be confused with the generated .kobo/KoboRoot.tgz.
-        name: 'nickeltypefix',
-        asset: 'NickelTypeFix.tgz',
-        repo: 'nicoverbruggen/NickelTypeFix',
+        name: 'nickelfix',
+        asset: 'NickelFix.tgz',
+        repo: 'nicoverbruggen/NickelFix',
         match: (n) => n === 'KoboRoot.tgz',
     },
     {
-        // Same shape as NickelTypeFix: a bare KoboRoot.tgz under a distinct local name.
+        // Same shape as NickelFix: a bare KoboRoot.tgz under a distinct local name.
         name: 'nickelcoverfix',
         asset: 'NickelCoverFix.tgz',
         repo: 'nicoverbruggen/NickelCoverFix',
         match: (n) => n === 'KoboRoot.tgz',
     },
     {
-        // Same shape as NickelTypeFix: a bare KoboRoot.tgz under a distinct local name.
+        // Same shape as NickelFix: a bare KoboRoot.tgz under a distinct local name.
         name: 'nickeldissolve',
         asset: 'NickelDissolve.tgz',
         repo: 'nicoverbruggen/NickelDissolve',
@@ -92,7 +92,7 @@ const INSTALLABLES = [
         match: (n) => n === 'Kobo.tgz',
     },
     {
-        // Same shape as NickelTypeFix: a bare KoboRoot.tgz under a distinct local name.
+        // Same shape as NickelFix: a bare KoboRoot.tgz under a distinct local name.
         name: 'nickelhome',
         asset: 'NickelHome.tgz',
         repo: 'nicoverbruggen/NickelHome',

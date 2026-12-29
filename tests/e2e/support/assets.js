@@ -22,8 +22,8 @@ function hasNickelClockAssets() {
     return fs.existsSync(path.join(WEBROOT, 'assets', 'NickelClock.zip'));
 }
 
-function hasNickelTypeFixAssets() {
-    return fs.existsSync(path.join(WEBROOT, 'assets', 'NickelTypeFix.tgz'));
+function hasNickelFixAssets() {
+    return fs.existsSync(path.join(WEBROOT, 'assets', 'NickelFix.tgz'));
 }
 
 function hasNickelCoverFixAssets() {
@@ -78,7 +78,7 @@ module.exports = {
     hasSimpleUIAssets,
     hasCadmusAssets,
     hasNickelClockAssets,
-    hasNickelTypeFixAssets,
+    hasNickelFixAssets,
     hasNickelCoverFixAssets,
     hasNickelDissolveAssets,
     hasFontAssets,

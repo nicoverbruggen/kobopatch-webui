@@ -29,13 +29,6 @@
       "sha256": "cbf9934569185037685c2fa8727c529375e713d782fd8a4f572ad6dd13c2b94d",
       "size": 40726763
     },
-    "nickeltypefix": {
-      "asset": "NickelTypeFix.tgz",
-      "version": "v1.0",
-      "url": "https://github.com/nicoverbruggen/NickelTypeFix/releases/download/v1.0/KoboRoot.tgz",
-      "sha256": "d1fbbfbc3f8214259ca4ae05ea1f30bdec2f011793b222ae5543843a6a4f43ef",
-      "size": 80827
-    },
     "nickeldissolve": {
       "asset": "NickelDissolve.tgz",
       "version": "v0.7",
@@ -119,6 +112,13 @@
       "url": "https://github.com/xZenLabs/zen-startup-patch/releases/download/v1.0.0/2-zen-ui-suppress-startup-alerts.lua",
       "sha256": "1472f2572cd0e36934b39cc05345245b728976dd7f62d8820c0ae90657129750",
       "size": 1003
+    },
+    "nickelfix": {
+      "asset": "NickelFix.tgz",
+      "version": "v1.2",
+      "url": "https://github.com/nicoverbruggen/NickelFix/releases/download/v1.2/KoboRoot.tgz",
+      "sha256": "4ddc4aff4d39ae2f50930606aa9be6e469fb75e19ad5d73a5cef09c7f3ea2eac",
+      "size": 146392
     }
   }
 }

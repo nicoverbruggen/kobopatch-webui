@@ -153,7 +153,7 @@ NickelHome’s three home-screen hide options support firmware 4 and 6. The `nic
 
 NickelModManager is an optional Interface Tweaks feature for firmware 4.23.15548 through 4.x and OS 6. Its Qt5 package is merged into `KoboRoot.tgz`; its separate Qt6 package is merged into `Kobo.tgz`. The feature chooses its package, availability and version from the firmware context. It is selected by default on OS 6, with a firmware-specific description explaining restoration after supported firmware updates. Users can untick the manager. Existing configurations keep their recorded selections. Installation detection and removal use only `.adds/nickel-mod-manager/uninstall`. The installer writes this marker so an explicit reinstall cancels a pending removal before reboot; the manager also creates it on first startup. Removing that marker requests removal on reboot and preserves saved mod copies and settings. Users must turn on any mods they want to keep using before removing the manager.
 
-NickelMenu, NickelHome, NickelClock, NickelModManager, NickelTypeFix, the reading apps (KOReader, Cadmus), the
+NickelMenu, NickelHome, NickelClock, NickelModManager, NickelFix, the reading apps (KOReader, Cadmus), the
 KOReader plugins SimpleUI and ZenOS and the
 [ebook-fonts](https://github.com/nicoverbruggen/ebook-fonts) collection (a "core" and an "extra"
 archive of Kobo-optimized KF fonts) are downloaded from upstream GitHub releases, not committed.
@@ -204,6 +204,10 @@ scripts) are declared in their feature modules with `new URL('./asset', import.m
 tracks and emits them into `dist/assets/`. Feature `install()` hooks load those URLs through
 `ctx.bundledAsset(url)`, which uses the installer's per-run cache; shared assets such as
 `toggle_hidden_home.sh` are fetched once even when several features contribute them.
+
+On OS 4, `better-typography` merges the NickelFix archive, including the three empty NickelTypeFix replacement files. On connected devices, it seeds a missing NickelFix config with supported `ntf_*` entries from the old config. Check the key list against NickelFix's configuration guide when updating the package. Manual downloads contain no config.
+
+The toggle script and the WebKit preference identify the feature. The presence of either mod folder alone does not. When `.adds/nickel-fix/uninstall` exists, use the version in NickelFix's `mod.manifest` for the review. Always install the pinned release when selected. Cleanup removes only the toggle and reverts the matching WebKit preference. Never delete the NickelFix uninstall marker or either settings folder.
 
 When Sideload Mode is selected, Simple Tabs omits the Home tab override from `.adds/nm/webui-preset`. The toggle script restores all commented tab overrides when the user turns Simple Tabs back on. Leaving a commented Home override in the preset would restore a tab that Nickel cannot open.
 
@@ -328,7 +332,7 @@ Events currently emitted:
 | `add-nickelclock` | — | Only when installed. |
 | `add-nickeldissolve` | — | Only when the page turn animations mod is installed. |
 | `add-nickelmodmanager` | — | Only when NickelModManager is installed. |
-| `add-nickeltypefix` | — | Only when better typography (NickelTypeFix) is installed. |
+| `add-nickelfix` | — | When Better typography and fixes is selected. |
 | `add-cadmus` | — | Only when installed. |
 | `add-fonts` | — | Only when the additional fonts are installed. |
 | `add-screensaver` | — | Only when the custom screensaver is installed. |

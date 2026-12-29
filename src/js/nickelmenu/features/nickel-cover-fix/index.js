@@ -5,7 +5,7 @@ import { installableAvailable, installableVersion, installableSize, fetchInstall
 // Installs NickelCoverFix (https://github.com/nicoverbruggen/NickelCoverFix),
 // which keeps book covers from blanking to the title/author placeholder when
 // Kobo cannot fetch them, and lets you set up custom covers for select books.
-// Like NickelTypeFix it ships as a bare KoboRoot.tgz (a NickelHook plugin), so
+// Like NickelFix it ships as a bare KoboRoot.tgz (a NickelHook plugin), so
 // its payload is merged into the single KoboRoot.tgz the installer writes via
 // the generic `koboRootEntries` hook.
 //

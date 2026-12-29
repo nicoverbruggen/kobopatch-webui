@@ -29,8 +29,6 @@ elif grep -q "^\[Reading\]" "$CONFIG_FILE"; then
     echo "WebKit switches to optimizeLegibility:"
     echo "- Ligatures are displayed."
     echo "- GPOS kerning works correctly."
-    echo "- NickelTypeFix handles known"
-    echo "  optimized-renderer quirks."
     echo ""
     echo "Your Kobo will reboot in 7 seconds."
     echo "(No need to press the OK button...)"

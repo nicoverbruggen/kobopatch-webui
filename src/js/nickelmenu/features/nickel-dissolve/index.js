@@ -4,7 +4,7 @@ import { installableAvailable, installableVersion, installableSize, fetchInstall
 
 // Installs NickelDissolve (https://github.com/nicoverbruggen/NickelDissolve),
 // an experimental mod that gives page turns a Kindle-style directional wipe
-// animation. Like NickelTypeFix it ships as a bare KoboRoot.tgz (a NickelHook
+// animation. Like NickelFix it ships as a bare KoboRoot.tgz (a NickelHook
 // plugin), so its payload is merged into the single KoboRoot.tgz the installer
 // writes via the generic `koboRootEntries` hook.
 //

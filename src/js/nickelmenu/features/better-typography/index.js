@@ -1,3 +1,4 @@
+import { firmwareMajor, meetsMinimumVersion } from '../../../kobo/version.js';
 import { loadBundledAsset } from '../assets.js';
 import { parseTarGz } from '../../archive.js';
 import { downloadProgress } from '../../../shell/dom.js';
@@ -6,77 +7,102 @@ import { isFontFamilySelected } from '../additional-fonts/customization.js';
 
 export const TOGGLE_TYPOGRAPHY_SCRIPT_URL = new URL('./scripts/toggle_typography.sh', import.meta.url).href;
 
-/**
- * Whether this install will fold in the NickelTypeFix mod: its asset must be
- * shipped by this deployment. The feature itself stays available without it —
- * the conf settings and toggle work on their own.
- */
-export function includesNickelTypeFix() {
-    return installableAvailable('nickeltypefix');
+// The WebKit setting and toggle also work without the optional OS 4 package.
+export function includesNickelFix(deviceInfo) {
+    const firmware = deviceInfo?.firmware;
+    return (!firmware || firmwareMajor(firmware) === 4) && meetsMinimumVersion(firmware, '4.21.15015') && installableAvailable('nickelfix');
 }
 
-export function nickelTypeFixVersion() {
-    return includesNickelTypeFix() ? installableVersion('nickeltypefix') : null;
+function nickelFixVersion(deviceInfo) {
+    return includesNickelFix(deviceInfo) ? installableVersion('nickelfix') : null;
 }
 
-// Reading-experience tweaks applied to Kobo eReader.conf. These mirror what the
-// "Typography Toggle" menu script does, but are set up front:
-//   - webkitTextRendering=optimizeLegibility enables ligatures/GPOS kerning in
-//     kepub books (the WebKit font feature the toggle script flips).
-//   - readingFontFamily=KF Libron is only applied when the additional fonts
-//     are part of the install and Libron is among the selected families, so we
-//     don't point at a font that isn't there.
-//
-// On top of those one-time settings, this feature also folds in the on-device
-// "Typography Toggle" Toggle-menu item (it ships the toggle script and inserts
-// the menu entry), so the WebKit rendering mode can be flipped later without a
-// reconnect. Modelled on the screensaver feature, which likewise owns both an
-// asset and its menu item.
-//
-// Finally, the feature installs NickelTypeFix — a NickelHook mod that fixes the
-// text-rendering defects optimizeLegibility otherwise exposes (justification
-// gaps, vertical CJK text) plus glyph "wobble" on unhinted fonts. Like
-// NickelClock it ships inside its own KoboRoot.tgz, so it is merged into the
-// single archive the installer writes via the generic `koboRootEntries` hook. It
-// is also removed the same way: NickelHook's `uninstall_xflag` means the mod
-// self-uninstalls on the boot after its .adds/nickel-type-fix/uninstall marker
-// disappears, so cleanup just deletes the whole directory.
+const togglePath = ['.adds', 'nm', 'scripts', 'toggle_typography.sh'];
+const configPath = ['.adds', 'nickel-fix', 'config'];
+const markerPath = ['.adds', 'nickel-fix', 'uninstall'];
+
+// Shared config keys in NickelFix4 v1.2. In particular, ntf_more_spacing
+// has no equivalent. Keep font lists and repeated entries in their original order.
+const compatibleKeys = new Set([
+    'ntf_enabled',
+    'ntf_log',
+    'ntf_no_hinting',
+    'ntf_hinting_allowlist',
+    'ntf_vertfix',
+    'ntf_justify_kospan',
+    'ntf_justify_punct',
+    'ntf_letterspace_spaces',
+    'ntf_kepub_fontfix',
+    'ntf_cpsp_fix',
+    'ntf_quote_fontfamily',
+    'ntf_pagecut_trim',
+    'ntf_center_images',
+    'ntf_dropcap_fix',
+    'ntf_fast_shaping',
+    'ntf_skip_parse_layout',
+    'ntf_smallcaps',
+    'ntf_fast_epub_delivery',
+    'ntf_svg_images',
+]);
+
+async function migratedConfig(device) {
+    if (await device.pathExists(configPath)) return null;
+    const legacy = await device.readFile(['.adds', 'nickel-type-fix', 'config']);
+    if (!legacy) return null;
+
+    const settings = legacy.split(/\r?\n/).filter((line) => {
+        const separator = line.indexOf(':');
+        return separator > 0 && compatibleKeys.has(line.slice(0, separator).trim());
+    });
+    if (!settings.length) return null;
+    return { path: configPath.join('/'), data: settings.join('\n') + '\n', createOnly: true };
+}
+
 export default {
     id: 'better-typography',
     section: 'Reading Experience',
-    analyticsEvent: 'add-nickeltypefix',
+    analyticsEvent: 'add-nickelfix',
     title: 'Better typography and fixes',
-    version: nickelTypeFixVersion,
-    description:
-        "Turns on Kobo's optimized WebKit text rendering for proper ligatures, tracking, kerning, and bundles a mod that fixes some text rendering quirks, resulting in more correct text rendering.",
+    version: nickelFixVersion,
+    description: (deviceInfo) =>
+        includesNickelFix(deviceInfo)
+            ? 'Enables ligatures and kerning in KEPUB books and installs NickelFix for typography, layout and cover fixes.'
+            : 'Enables ligatures and kerning in KEPUB books and adds a Typography toggle.',
     default: true,
-    hint: 'https://github.com/nicoverbruggen/NickelTypeFix',
+    hint: 'https://github.com/nicoverbruggen/NickelFix',
 
-    // Detection is the revertable webkitTextRendering setting, or an on-device
-    // NickelTypeFix install. The toggle script is also cleaned up explicitly
-    // via cleanup.paths so it's removed regardless of how removal reaches it —
-    // the NickelMenu recursive .adds/nm deletion covers it, but having the
-    // explicit path makes the removal self-documenting and robust against
-    // ordering changes.
+    // A previous preset may record the version of NickelTypeFix instead.
+    // Only trust the mod's own version while its uninstall marker is present.
+    async installedVersion(device) {
+        if (firmwareMajor(device.deviceInfo?.firmware) === 6) return null;
+        if (!(await device.pathExists(markerPath))) return null;
+        const manifest = await device.readFile(['.adds', 'nickel-fix', 'mod.manifest']);
+        return manifest?.match(/^version=(.+)$/m)?.[1].trim() || null;
+    },
+
+    // NickelFix may have been installed separately. Removing its uninstall
+    // marker would tell the plugin to remove itself on reboot.
     cleanup: {
         mode: 'optional',
-        title: 'Better typography and fixes (recommended)',
-        removeLabel: 'Remove better typography and fixes',
-        description:
-            'Removes the setting that improves text rendering, the typography menu script, and uninstalls my mod that fixes text rendering (NickelTypeFix) if it is installed.',
-        detect: [['.adds', 'nickel-type-fix']],
-        paths: [{ path: ['.adds', 'nm', 'scripts', 'toggle_typography.sh'] }, { path: ['.adds', 'nickel-type-fix'], recursive: true }],
+        title: 'Better typography',
+        removeLabel: 'Remove the typography setting and toggle',
+        description: 'Keeps NickelFix installed and preserves your mod settings.',
+        detect: [togglePath],
+        paths: [{ path: togglePath }],
     },
 
     reviewNotices(ctx = {}) {
-        if (!includesNickelTypeFix(ctx.deviceInfo)) return [];
+        if (!includesNickelFix(ctx.deviceInfo)) return [];
         return [
             {
                 type: 'info',
                 mod: {
-                    name: 'NickelTypeFix',
-                    href: 'https://github.com/nicoverbruggen/NickelTypeFix',
-                    summary: 'comes with the "Better typography" feature and repairs some rendering quirks of Kobo\'s optimized text renderer.',
+                    name: 'NickelFix',
+                    href: 'https://github.com/nicoverbruggen/NickelFix',
+                    summary: `fixes KEPUB layout and book covers. This installs ${nickelFixVersion(ctx.deviceInfo)} even if NickelFix is already installed. It replaces NickelTypeFix.`,
+                    detail: ctx.deviceInfo
+                        ? 'We copy compatible settings only if you have no NickelFix config. Removing NickelMenu leaves NickelFix installed.'
+                        : 'Copy compatible settings manually if needed. Removing NickelMenu leaves NickelFix installed.',
                 },
             },
         ];
@@ -86,28 +112,28 @@ export default {
     // features, so the script lands exactly when the feature is installed.
     async install(ctx = {}) {
         const data = ctx.bundledAsset ? await ctx.bundledAsset(TOGGLE_TYPOGRAPHY_SCRIPT_URL) : await loadBundledAsset(TOGGLE_TYPOGRAPHY_SCRIPT_URL);
-        return [{ path: '.adds/nm/scripts/toggle_typography.sh', data }];
+        const files = [{ path: togglePath.join('/'), data }];
+        if (ctx.device && includesNickelFix(ctx.deviceInfo)) {
+            const config = await migratedConfig(ctx.device);
+            if (config) files.push(config);
+        }
+        return files;
     },
 
-    /**
-     * Contribute NickelTypeFix's KoboRoot.tgz payload (its plugin + marker file)
-     * as tar entries the installer merges into the combined KoboRoot.tgz. The
-     * asset is the mod's release KoboRoot.tgz verbatim. Contributes nothing when
-     * the deployment doesn't ship the asset — the feature's conf settings and
-     * toggle still apply on their own.
-     */
+    // Keep the full OS 4 archive. Its three empty files retire the old
+    // NickelTypeFix plugin and both failsafe copies before Nickel starts.
     async koboRootEntries(ctx) {
-        if (!includesNickelTypeFix(ctx.deviceInfo)) return [];
+        if (!includesNickelFix(ctx.deviceInfo)) return [];
 
-        const version = installableVersion('nickeltypefix');
-        const label = 'Downloading NickelTypeFix ' + version + '...';
+        const version = installableVersion('nickelfix');
+        const label = 'Downloading NickelFix ' + version + '...';
         ctx.progress(label);
-        const tgz = await fetchInstallableAsset('nickeltypefix', 'NickelTypeFix.tgz', {
-            onProgress: downloadProgress(ctx.progress, label, await installableSize('nickeltypefix')),
-            errorPrefix: 'Failed to download NickelTypeFix',
+        const tgz = await fetchInstallableAsset('nickelfix', 'NickelFix.tgz', {
+            onProgress: downloadProgress(ctx.progress, label, await installableSize('nickelfix')),
+            errorPrefix: 'Failed to download NickelFix',
         });
 
-        ctx.progress('Merging NickelTypeFix into KoboRoot.tgz...');
+        ctx.progress('Merging NickelFix into KoboRoot.tgz...');
         return parseTarGz(tgz);
     },
 

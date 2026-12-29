@@ -10,7 +10,7 @@ const { FIRMWARE_PATH, WEBROOT, paths, getOriginalTgzSha1 } = require('../../sup
 const {
     hasNickelMenuAssets,
     hasNickelClockAssets,
-    hasNickelTypeFixAssets,
+    hasNickelFixAssets,
     hasKOReaderAssets,
     hasSimpleUIAssets,
     hasCadmusAssets,
@@ -233,7 +233,7 @@ test.describe('NickelMenu — install', () => {
         await expect(page.locator('input[name="nm-cfg-cadmus"]')).not.toBeChecked();
 
         await page.uncheck('input[name="nm-cfg-additional-fonts"]');
-        // Better typography and fixes would add the NickelTypeFix notice; deselect it so
+        // Better typography and fixes would add the NickelFix notice; deselect it so
         // this test can assert the review step shows no notices at all.
         await page.uncheck('input[name="nm-cfg-better-typography"]');
         await openNmSection(page, 'Alternative reading apps');
@@ -305,7 +305,7 @@ test.describe('NickelMenu — install', () => {
         expect(versionBox.x + versionBox.width).toBeLessThan(helpBox.x);
 
         await page.uncheck('input[name="nm-cfg-additional-fonts"]');
-        // Better typography and fixes would merge NickelTypeFix into the archive too;
+        // Better typography and fixes would merge NickelFix into the archive too;
         // deselect it so the merge is exactly NickelMenu + NickelClock.
         await page.uncheck('input[name="nm-cfg-better-typography"]');
         await page.check('input[name="nm-cfg-nickelclock"]');
@@ -346,13 +346,13 @@ test.describe('NickelMenu — install', () => {
         expect(Object.keys(zip.files)).toContainEqual('.adds/nm/scripts/toggle_nickelclock.sh');
     });
 
-    test('no device — Better typography and fixes merges NickelTypeFix into KoboRoot.tgz preserving original files', async ({ page }) => {
+    test('no device — Better typography and fixes merges NickelFix into KoboRoot.tgz preserving original files', async ({ page }) => {
         test.skip(!hasNickelMenuAssets(), 'NickelMenu assets not found in webroot');
-        test.skip(!hasNickelTypeFixAssets(), 'NickelTypeFix assets not found (run npm run setup:installables)');
+        test.skip(!hasNickelFixAssets(), 'NickelFix assets not found (run npm run setup:installables)');
 
-        // NickelMenu and NickelTypeFix both ship as a bare KoboRoot.tgz.
+        // NickelMenu and NickelFix both ship as a bare KoboRoot.tgz.
         const nmEntries = parseTar(zlib.gunzipSync(fs.readFileSync(path.join(WEBROOT, 'assets', 'NickelMenu.tgz'))));
-        const ntfEntries = parseTar(zlib.gunzipSync(fs.readFileSync(path.join(WEBROOT, 'assets', 'NickelTypeFix.tgz'))));
+        const fixEntries = parseTar(zlib.gunzipSync(fs.readFileSync(path.join(WEBROOT, 'assets', 'NickelFix.tgz'))));
 
         await goToManualMode(page);
         await page.click('input[name="mode"][value="nickelmenu"]');
@@ -361,7 +361,7 @@ test.describe('NickelMenu — install', () => {
         await page.click('#btn-nm-next');
 
         await expect(page.locator('#step-nm-features')).not.toBeHidden();
-        // Better typography and fixes (which folds in NickelTypeFix) is selected by
+        // Better typography and fixes (which folds in NickelFix) is selected by
         // default; only skip the large font download.
         await page.uncheck('input[name="nm-cfg-additional-fonts"]');
         await expect(page.locator('input[name="nm-cfg-better-typography"]')).toBeChecked();
@@ -369,36 +369,41 @@ test.describe('NickelMenu — install', () => {
             has: page.locator('input[name="nm-cfg-better-typography"]'),
         });
         await expect(typographyRow.locator('.nm-config-title')).toContainText('Better typography and fixes');
-        await expect(typographyRow.locator('.nm-config-version')).toHaveText(/^v?\d/);
+        await expect(typographyRow.locator('.nm-config-version')).toHaveText(pinnedVersionLabel('nickelfix'));
 
         await page.click('#btn-nm-features-next');
         await skipNmBackup(page);
 
-        // The review step announces the bundled NickelTypeFix mod.
+        // The review step announces the bundled NickelFix mod.
         await expect(page.locator('#step-nm-review')).not.toBeHidden();
         await expect(page.locator('#nm-review-notices')).toBeVisible();
-        await expect(page.locator('#nm-review-notices')).toContainText('NickelTypeFix');
+        await expect(page.locator('#nm-review-notices')).toContainText('NickelFix');
 
         const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-nm-download')]);
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 60_000 });
 
         // Unarchive the generated KoboRoot.tgz from the download package.
         const zip = await JSZip.loadAsync(fs.readFileSync(await download.path()));
+        expect(zip.file('.adds/nickel-fix/config')).toBeNull();
+        expect(zip.file('.adds/nickel-type-fix/config')).toBeNull();
         const mergedTgz = await zip.file('.kobo/KoboRoot.tgz').async('nodebuffer');
         const mergedEntries = parseTar(zlib.gunzipSync(mergedTgz));
 
         // The merged archive is exactly the union of both sources — no more, no less.
-        const expectedNames = [...Object.keys(nmEntries), ...Object.keys(ntfEntries)].sort();
+        const expectedNames = [...Object.keys(nmEntries), ...Object.keys(fixEntries)].sort();
         expect(Object.keys(mergedEntries).sort()).toEqual(expectedNames);
 
-        // Both plugins travel, along with NickelTypeFix's uninstall_xflag marker
+        // Both plugins travel, along with NickelFix's uninstall_xflag marker
         // (whose absence later triggers the mod's self-uninstall)...
         expect(mergedEntries['usr/local/Kobo/imageformats/libnm.so']).toBeDefined();
-        expect(mergedEntries['usr/local/Kobo/imageformats/libnickeltypefix.so']).toBeDefined();
-        expect(mergedEntries['mnt/onboard/.adds/nickel-type-fix/uninstall']).toBeDefined();
+        expect(mergedEntries['usr/local/Kobo/imageformats/libnickelfix.so'].length).toBeGreaterThan(0);
+        expect(mergedEntries['usr/local/Kobo/imageformats/libnickeltypefix.so']).toHaveLength(0);
+        expect(mergedEntries['usr/local/Kobo/imageformats/libnickeltypefix.so.failsafe']).toHaveLength(0);
+        expect(mergedEntries['usr/local/Kobo/libnickeltypefix.so.failsafe']).toHaveLength(0);
+        expect(mergedEntries['mnt/onboard/.adds/nickel-fix/uninstall']).toBeDefined();
 
         // ...and every file's bytes are byte-for-byte identical to the original.
-        for (const [name, data] of Object.entries({ ...nmEntries, ...ntfEntries })) {
+        for (const [name, data] of Object.entries({ ...nmEntries, ...fixEntries })) {
             expect(mergedEntries[name], `missing ${name} in merged tgz`).toBeDefined();
             expect(Buffer.compare(mergedEntries[name], data), `${name} bytes differ after merge`).toBe(0);
         }
@@ -952,12 +957,15 @@ test.describe('NickelMenu — install', () => {
         expect(items).toContain('menu_item :main :NickelClock :cmd_output :7000 :/mnt/onboard/.adds/nm/scripts/toggle_nickelclock.sh');
     });
 
-    test('with device — Better typography and fixes announces and installs NickelTypeFix on supported firmware', async ({ page }) => {
+    test('with device — Better typography and fixes announces and installs NickelFix on supported firmware', async ({ page }) => {
         test.skip(!hasNickelMenuAssets(), 'NickelMenu assets not found in webroot');
-        test.skip(!hasNickelTypeFixAssets(), 'NickelTypeFix assets not found (run npm run setup:installables)');
+        test.skip(!hasNickelFixAssets(), 'NickelFix assets not found (run npm run setup:installables)');
 
-        // The default mock firmware (4.46) is above the app's NickelMenu floor.
-        await connectMockDevice(page, { hasNickelMenu: false });
+        const legacy = 'ntf_vertfix:0\r\nntf_more_spacing:1\r\nntf_hinting_allowlist:Georgia, Kobo Nickel\r\n';
+        await connectMockDevice(page, {
+            hasNickelMenu: false,
+            extraAddsFiles: [{ path: ['nickel-type-fix', 'config'], content: legacy }],
+        });
 
         await page.click('#btn-device-next');
         await page.click('input[name="mode"][value="nickelmenu"]');
@@ -972,20 +980,68 @@ test.describe('NickelMenu — install', () => {
         await page.click('#btn-nm-features-next');
         await skipNmBackup(page);
 
-        await expect(page.locator('#nm-review-notices')).toContainText('NickelTypeFix');
+        await expect(page.locator('#nm-review-notices')).toContainText('NickelFix');
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 60_000 });
         await expect(page.locator('#nm-done-status')).toContainText('installed');
 
-        // NickelTypeFix rides inside the single merged .kobo/KoboRoot.tgz (the
-        // merge contents are verified in the manual-download test).
-        const writtenFiles = await getWrittenFiles(page);
-        expect(writtenFiles.some((f) => f.includes('KoboRoot.tgz'))).toBe(true);
+        const archive = await page.evaluate(() => Array.from(window.__mockFS['.kobo']['KoboRoot.tgz'].bytes));
+        const entries = parseTar(zlib.gunzipSync(Buffer.from(archive)));
+        expect(entries['usr/local/Kobo/imageformats/libnickelfix.so'].length).toBeGreaterThan(0);
+        expect(entries['usr/local/Kobo/imageformats/libnickeltypefix.so']).toHaveLength(0);
+        expect(entries['mnt/onboard/.adds/nickel-fix/uninstall']).toBeDefined();
+        expect(await readMockFile(page, '.adds', 'nickel-type-fix', 'config')).toBe(legacy);
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'config')).toBe('ntf_vertfix:0\nntf_hinting_allowlist:Georgia, Kobo Nickel\n');
     });
 
-    test('with device — firmware at the 4.23 floor installs NickelTypeFix', async ({ page }) => {
+    for (const keepTypography of [true, false]) {
+        test(`modifying a legacy preset ${keepTypography ? 'upgrades' : 'removes'} typography without losing NickelFix settings`, async ({ page }) => {
+            await connectMockDevice(page, {
+                hasNickelMenu: true,
+                eReaderConf: '[Reading]\nreadingAlignment=Left\n',
+                extraAddsFiles: [
+                    { path: ['nm', 'webui-preset'], content: '# Generated by KoboPatch Web UI\n' },
+                    { path: ['nm', 'scripts', 'toggle_typography.sh'], content: 'old toggle' },
+                    { path: ['nickel-type-fix', 'config'], content: 'ntf_vertfix:0' },
+                    { path: ['nickel-fix', 'config'], content: 'nf_wifi_idle:0' },
+                    { path: ['nickel-fix', 'uninstall'], content: 'Keep installed' },
+                    { path: ['nickel-fix', 'mod.manifest'], content: '[mod]\nlibrary=libnickelfix.so\nversion=1.1\n' },
+                ],
+            });
+            await goToNmFeatures(page);
+            const option = page.locator('input[name="nm-cfg-better-typography"]');
+            await expect(option).toBeChecked();
+            if (!keepTypography) await option.uncheck();
+            await page.click('#btn-nm-features-next');
+            await skipNmBackup(page);
+            if (keepTypography) {
+                await expect(page.locator('#nm-review-list')).toContainText(`(upgrade from v1.1 \u2192 ${pinnedVersionLabel('nickelfix')})`);
+            }
+            await page.click('#btn-nm-write');
+            await expect(page.locator('#step-nm-done')).toBeVisible();
+
+            const archive = await page.evaluate(() => Array.from(window.__mockFS['.kobo']['KoboRoot.tgz'].bytes));
+            const entries = parseTar(zlib.gunzipSync(Buffer.from(archive)));
+            if (keepTypography) {
+                expect(entries['usr/local/Kobo/imageformats/libnickelfix.so'].length).toBeGreaterThan(0);
+                expect(entries['usr/local/Kobo/imageformats/libnickeltypefix.so']).toHaveLength(0);
+                expect(entries['mnt/onboard/.adds/nickel-fix/uninstall']).toBeDefined();
+            } else {
+                expect(entries['usr/local/Kobo/imageformats/libnickelfix.so']).toBeUndefined();
+                expect(entries['mnt/onboard/.adds/nickel-fix/uninstall']).toBeUndefined();
+            }
+            expect(entries['mnt/onboard/.adds/nickel-fix/config']).toBeUndefined();
+            expect(entries['mnt/onboard/.adds/nickel-type-fix/config']).toBeUndefined();
+            expect(await mockPathExists(page, '.adds', 'nm', 'scripts', 'toggle_typography.sh')).toBe(keepTypography);
+            expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
+            expect(await readMockFile(page, '.adds', 'nickel-fix', 'config')).toBe('nf_wifi_idle:0');
+            expect(await readMockFile(page, '.adds', 'nickel-type-fix', 'config')).toBe('ntf_vertfix:0');
+        });
+    }
+
+    test('with device — firmware at the 4.23 floor installs NickelFix', async ({ page }) => {
         test.skip(!hasNickelMenuAssets(), 'NickelMenu assets not found in webroot');
-        test.skip(!hasNickelTypeFixAssets(), 'NickelTypeFix assets not found (run npm run setup:installables)');
+        test.skip(!hasNickelFixAssets(), 'NickelFix assets not found (run npm run setup:installables)');
 
         await connectMockDevice(page, { hasNickelMenu: false, firmware: '4.23.15505' });
 
@@ -1003,7 +1059,7 @@ test.describe('NickelMenu — install', () => {
         await skipNmBackup(page);
 
         await expect(page.locator('#step-nm-review')).not.toBeHidden();
-        await expect(page.locator('#nm-review-notices')).toContainText('NickelTypeFix');
+        await expect(page.locator('#nm-review-notices')).toContainText('NickelFix');
 
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 60_000 });

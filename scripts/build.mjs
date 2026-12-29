@@ -18,6 +18,8 @@ function copyDir(src, dst, skip = new Set()) {
         if (entry === '.DS_Store') continue;
         if (skip.has(entry)) continue;
         const srcPath = join(src, entry);
+        // Older local builds can still have the retired plugin in the asset cache.
+        if (srcPath === join(srcDir, 'assets', 'NickelTypeFix.tgz')) continue;
         const dstPath = join(dst, entry);
         if (statSync(srcPath).isDirectory()) {
             copyDir(srcPath, dstPath);

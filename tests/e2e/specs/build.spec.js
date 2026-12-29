@@ -39,6 +39,10 @@ test.describe('Build output', () => {
         expect(html).toContain(`/static/${bundle}/bundle.js`);
     });
 
+    test('the build excludes cached NickelTypeFix packages', () => {
+        expect(fs.existsSync(path.join(distDir, 'assets', 'NickelTypeFix.tgz'))).toBe(false);
+    });
+
     test('an installable archive is immutable only at its content address', async ({ request }) => {
         const { asset, size, version, sha256 } = JSON.parse(fs.readFileSync(path.join(appDir, 'installables.lock'), 'utf8')).installables.nickelmenu;
         const url = `/assets/${asset}`;

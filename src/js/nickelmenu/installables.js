@@ -28,7 +28,7 @@ export function installableVersion(id) {
 /**
  * The version a feature installs, or null when it has none.
  *
- * A feature either carries its own (`better-typography` ships NickelTypeFix, so
+ * A feature either carries its own (`better-typography` ships NickelFix, so
  * its id does not match the installable's), or its id is the installable's id.
  * Resolved from the manifest rather than from the feature object alone, so it
  * works for code paths that never went through the flow's decoration step.

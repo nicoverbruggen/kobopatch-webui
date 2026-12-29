@@ -698,7 +698,7 @@ test('buildManifest records files, directories, conf, and menuItems-only feature
 test('buildManifest records the version a feature installed, and omits it when there is none', async () => {
     const installer = new NickelMenuInstaller();
     // A feature whose id is an installable's id gets the version from the manifest;
-    // one that ships someone else's asset (better-typography ships NickelTypeFix)
+    // one that ships someone else's asset (better-typography ships NickelFix)
     // carries its own; a plain feature has none to record.
     const originalManifest = globalThis.__INSTALLABLES__;
     try {

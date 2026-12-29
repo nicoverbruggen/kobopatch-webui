@@ -19,13 +19,15 @@ The project itself currently has a few operational modes, depending on what it i
 
 **This mode installs [NickelMenu](https://pgaskin.net/NickelMenu/) and, optionally, a whole selection of standalone mods and a [curated configuration](https://github.com/nicoverbruggen/kobo-config) alongside it.** 
 
-You pick and choose what to apply. On offer: home screen tweaks (via [NickelHome](https://github.com/nicoverbruggen/NickelHome)), a preconfigured NickelMenu, some extra fonts, screensavers, [NickelClock](https://github.com/shermp/NickelClock) (which displays the clock while you're reading), [NickelTypeFix](https://github.com/nicoverbruggen/NickelTypeFix) (which repairs typesetting issues like justification and vertical text rendering), and alternative reading apps like KOReader or Cadmus if you'd like. Each is its own mod, so you only get what you select.
+You pick and choose what to apply. On offer: home screen tweaks (via [NickelHome](https://github.com/nicoverbruggen/NickelHome)), a preconfigured NickelMenu, some extra fonts, screensavers, [NickelClock](https://github.com/shermp/NickelClock) (which displays the clock while you're reading), [NickelFix](https://github.com/nicoverbruggen/NickelFix) (which repairs typesetting issues like justification and vertical text rendering), and alternative reading apps like KOReader or Cadmus if you'd like. Each is its own mod, so you only get what you select.
 
 Works with most Kobo devices regardless of software version. If you don't like it and change your mind, you can also remove the modification using the same method.
 
 - <u>This is easily the safest mod to install</u>. These modifications tend to persist with system updates as long as NickelMenu remains functional.
-- Every extra mod is optional: **NickelHome**, **NickelTypeFix**, **NickelClock**, **NickelModManager**, **KOReader**, and **Cadmus** all install through this same method.
+- Every extra mod is optional: **NickelHome**, **NickelFix**, **NickelClock**, **NickelModManager**, **KOReader**, and **Cadmus** all install through this same method.
 - Recommended for everyone. Easy to uninstall, too.
+
+On Kobo OS 4, **Better typography and fixes** replaces NickelTypeFix with NickelFix. Selecting it reinstalls the bundled version even if NickelFix is already installed. On a connected Kobo, the installer copies compatible settings from `.adds/nickel-type-fix/config` only if `.adds/nickel-fix/config` does not exist. It keeps the original file. NickelFix does not support `ntf_more_spacing`. For manual downloads, follow the [NickelFix migration guide](https://github.com/nicoverbruggen/NickelFix/blob/v1.2/doc/configuration.md#migrating-from-nickeltypefix). Removing NickelMenu or turning off this option leaves NickelFix installed.
 
 ## Mode B: Custom Patches
 
@@ -131,7 +133,7 @@ Mods and fonts I maintain myself, installed or bundled by this tool:
 - [NickelModManager](https://github.com/nicoverbruggen/NickelModManager) adds Manage Mods to the More tab, so you can turn installed mods off and on. _(MIT)_
 - [NickelHome](https://github.com/nicoverbruggen/NickelHome) — hides Kobo home-screen widgets (recommendations, suggestions, notices); installed when you enable a home-screen hider. _(MIT)_
 - The [curated configuration](https://github.com/nicoverbruggen/kobo-config) — the optional preset this tool can install NickelMenu from. _(MIT)_
-- [NickelTypeFix](https://github.com/nicoverbruggen/NickelTypeFix) — fixes typesetting issues (justification, vertical text rendering, gridsetting) for all fonts; installed as part of "Better typography and fixes". _(MIT)_
+- [NickelFix](https://github.com/nicoverbruggen/NickelFix) fixes KEPUB layout and book covers on Kobo OS 4. Select "Better typography and fixes" to install it. _(MIT)_
 - [NickelCoverFix](https://github.com/nicoverbruggen/NickelCoverFix) — keeps book covers from blanking to the title/author placeholder, and supports custom covers. _(MIT)_
 - [NickelDissolve](https://github.com/nicoverbruggen/NickelDissolve) — adds a Kindle-style directional page-turn animation (experimental). _(MIT)_
 - The curated fonts — [Readerly](https://github.com/nicoverbruggen/readerly) _(OFL-1.1)_, [Libron](https://github.com/nicoverbruggen/libron) _(OFL-1.1)_, and [Cartisse](https://github.com/nicoverbruggen/cartisse) _(Bitstream Charter license)_ — part of the [ebook-fonts](https://github.com/nicoverbruggen/ebook-fonts) collection ([website](https://ebook-fonts.nicoverbruggen.be)), repackaged for Kobo.
