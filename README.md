@@ -27,7 +27,7 @@ Works with most Kobo devices regardless of software version. If you don't like i
 - Every extra mod is optional: **NickelHome**, **NickelFix**, **NickelClock**, **NickelModManager**, **KOReader**, and **Cadmus** all install through this same method.
 - Recommended for everyone. Easy to uninstall, too.
 
-On Kobo OS 4, **Better typography and fixes** replaces NickelTypeFix with NickelFix. Selecting it reinstalls the bundled version even if NickelFix is already installed. On a connected Kobo, the installer copies compatible settings from `.adds/nickel-type-fix/config` only if `.adds/nickel-fix/config` does not exist. It keeps the original file. NickelFix does not support `ntf_more_spacing`. For manual downloads, follow the [NickelFix migration guide](https://github.com/nicoverbruggen/NickelFix/blob/v1.2/doc/configuration.md#migrating-from-nickeltypefix). Removing NickelMenu or turning off this option leaves NickelFix installed.
+Earlier versions of KoboPatch Web UI used NickelTypeFix, which has since been replaced by [NickelFix](https://github.com/nicoverbruggen/NickelFix).
 
 ## Mode B: Custom Patches
 

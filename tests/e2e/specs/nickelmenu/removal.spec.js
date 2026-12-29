@@ -413,7 +413,6 @@ test.describe('NickelMenu — removal', () => {
             hasNickelMenu: true,
             eReaderConf: '[General]\nsome=setting\n[Reading]\nwebkitTextRendering=optimizeLegibility\nreadingAlignment=Left\nreadingFontFamily=KF Libron\n',
             extraAddsFiles: [
-                { path: ['nickel-fix', 'uninstall'], content: 'Keep installed' },
                 { path: ['nickel-fix', 'config'], content: 'nf_wifi_idle:0' },
                 { path: ['nickel-type-fix', 'config'], content: 'ntf_vertfix:0' },
             ],
@@ -426,8 +425,8 @@ test.describe('NickelMenu — removal', () => {
 
         // Detected via its conf setting, offered for removal with its own label.
         await expect(page.locator('#nm-uninstall-options')).not.toBeHidden();
-        await expect(page.locator('input[name="nm-uninstall-better-typography"]')).toBeChecked();
-        await expect(page.locator('#nm-uninstall-options')).toContainText('Remove the typography setting and toggle');
+        await page.check('input[name="nm-uninstall-better-typography"]');
+        await expect(page.locator('#nm-uninstall-options')).toContainText('Remove Better typography and fixes');
 
         await page.click('#btn-nm-next');
         await skipNmBackup(page);
@@ -442,12 +441,12 @@ test.describe('NickelMenu — removal', () => {
         expect(conf).toContain('readingAlignment=Left');
         expect(conf).toContain('readingFontFamily=KF Libron');
 
-        expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
+        expect(await mockPathExists(page, '.adds', 'nickel-fix', 'uninstall')).toBe(false);
         expect(await readMockFile(page, '.adds', 'nickel-fix', 'config')).toBe('nf_wifi_idle:0');
         expect(await readMockFile(page, '.adds', 'nickel-type-fix', 'config')).toBe('ntf_vertfix:0');
     });
 
-    test('an independent NickelFix install and legacy settings do not imply a Web UI typography install', async ({ page }) => {
+    test('removal detects NickelFix by its marker alone and only removes it on request', async ({ page }) => {
         await connectMockDevice(page, {
             hasNickelMenu: true,
             eReaderConf: '[General]\nsome=setting\n',
@@ -462,13 +461,17 @@ test.describe('NickelMenu — removal', () => {
         await page.click('input[name="mode"][value="nickelmenu"]');
         await page.click('#btn-mode-next');
         await page.click('input[name="nm-option"][value="remove"]');
-        await expect(page.locator('input[name="nm-uninstall-better-typography"]')).toHaveCount(0);
+        const cleanup = page.locator('input[name="nm-uninstall-better-typography"]');
+        await expect(cleanup).toBeVisible();
+        await expect(cleanup).not.toBeChecked();
+        await cleanup.check();
         await page.click('#btn-nm-next');
         await skipNmBackup(page);
+        await expect(page.locator('#nm-review-list')).toContainText('NickelFix');
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 30_000 });
 
-        expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
+        expect(await mockPathExists(page, '.adds', 'nickel-fix', 'uninstall')).toBe(false);
         expect(await readMockFile(page, '.adds', 'nickel-fix', 'config')).toBe('nf_wifi_idle:0');
         expect(await readMockFile(page, '.adds', 'nickel-type-fix', 'config')).toBe('ntf_vertfix:0');
     });
@@ -479,6 +482,7 @@ test.describe('NickelMenu — removal', () => {
         await connectMockDevice(page, {
             hasNickelMenu: true,
             eReaderConf: '[General]\nsome=setting\n[Reading]\nwebkitTextRendering=optimizeLegibility\n',
+            extraAddsFiles: [{ path: ['nickel-fix', 'uninstall'], content: 'Keep installed' }],
         });
 
         await page.click('#btn-device-next');
@@ -487,14 +491,14 @@ test.describe('NickelMenu — removal', () => {
         await page.click('input[name="nm-option"][value="remove"]');
 
         await expect(page.locator('#nm-uninstall-options')).not.toBeHidden();
-        await page.uncheck('input[name="nm-uninstall-better-typography"]');
+        await expect(page.locator('input[name="nm-uninstall-better-typography"]')).not.toBeChecked();
 
         await page.click('#btn-nm-next');
         await skipNmBackup(page);
         await page.click('#btn-nm-write');
         await expect(page.locator('#step-nm-done')).toBeVisible({ timeout: 30_000 });
 
-        // Unchecked, so the WebKit setting remains.
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
         const conf = await readMockFile(page, '.kobo', 'Kobo', 'Kobo eReader.conf');
         expect(conf).toContain('webkitTextRendering=optimizeLegibility');
     });

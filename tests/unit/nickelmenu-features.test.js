@@ -291,12 +291,14 @@ test('Cadmus contributes its launcher entry at the top of the menu', () => {
     ]);
 });
 
-test('Better typography cleanup only owns the toggle script and WebKit setting', () => {
+test('Better typography cleanup removes the NickelFix marker, toggle script and matching WebKit setting', () => {
     const { cleanup } = betterTypography;
     const toggle = ['.adds', 'nm', 'scripts', 'toggle_typography.sh'];
     assert.equal(cleanup.mode, 'optional');
-    assert.deepEqual(cleanup.paths, [{ path: toggle }]);
-    assert.deepEqual(cleanup.detect, [toggle]);
+    const marker = ['.adds', 'nickel-fix', 'uninstall'];
+    assert.deepEqual(cleanup.paths, [{ path: toggle }, { path: marker }]);
+    assert.deepEqual(cleanup.detect, [marker, toggle]);
+    assert.equal(cleanup.defaultSelected, false);
     assert.equal(cleanup.detectConf, undefined);
     assert.equal(cleanup.revertConf, undefined);
     assert.deepEqual(revertableConfSettings(betterTypography), [

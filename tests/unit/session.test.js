@@ -63,6 +63,7 @@ test('resetDeviceContext clears device-derived fields but keeps mode/feature cho
     const s = new Session();
     s.manualMode = true;
     s.selectedFeatureIds = ['x'];
+    s.nmUncheckedFeatureIds.add('better-typography');
     s.previousNickelMenuFeatureIds = ['previous'];
     s.previousNickelMenuConfiguration = { selectedFeatureIds: ['previous'] };
     s.installedNickelMenuFeatureIds = ['installed'];
@@ -82,6 +83,7 @@ test('resetDeviceContext clears device-derived fields but keeps mode/feature cho
     assert.deepEqual(s.previousNickelMenuFeatureIds, []);
     assert.equal(s.previousNickelMenuConfiguration, null);
     assert.deepEqual(s.installedNickelMenuFeatureIds, []);
+    assert.equal(s.nmUncheckedFeatureIds.size, 0);
     // Mode and feature selections survive a device-context reset.
     assert.equal(s.manualMode, true);
     assert.deepEqual(s.selectedFeatureIds, ['x']);

@@ -53,6 +53,7 @@ export class Session {
         this.nickelMenuTabsCustomization = createDefaultTabsCustomization();
         this.nickelMenuFontsCustomization = createDefaultFontsCustomization();
         this.selectedFeatureIds = [];
+        this.nmUncheckedFeatureIds = new Set();
         this.previousNickelMenuFeatureIds = [];
         this.previousNickelMenuConfiguration = null;
         this.installedNickelMenuFeatureIds = [];
@@ -72,6 +73,7 @@ export class Session {
     }
 
     resetDeviceContext() {
+        this.nmUncheckedFeatureIds.clear();
         this.selectedChannel = null;
         this.patchesLoaded = false;
         this.hasCustomPatchesManifest = false;

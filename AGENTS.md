@@ -165,7 +165,7 @@ Removal:
     - gate it with a runtime `available` check in `flows/nickelmenu-flow.js`, which reads the baked-in `installablesManifest()` and flips each matching feature's `available`/`version`, like the reading apps,
     - keep it out of any preset-conflict list it can coexist with.
 - A payload folded into a feature that must stay available without it self-gates inside `koboRootEntries`, returning no entries when the deployment lacks the asset, rather than flipping feature-level `available`. (Better typography and fixes bundles NickelFix, but its conf settings and toggle work on their own.)
-- Keep NickelFix installed when removing Better typography or NickelMenu. Neither settings folder nor the `.adds/nickel-fix/uninstall` marker belongs to the preset.
+- On OS 4, detect NickelFix by `.adds/nickel-fix/uninstall` regardless of who installed it. Removing Better typography and fixes deletes that marker, never the settings folders. Removing NickelMenu alone keeps NickelFix unless the user selects its cleanup.
 
 ### The generated NickelMenu config
 
@@ -193,6 +193,8 @@ Removal:
 - NickelModManager detects and removes only `.adds/nickel-mod-manager/uninstall`. Installation writes this marker, including on reinstall before a pending removal has run. The manager also creates it on first startup and removes its plugin on reboot when the marker is gone. Keep its directory, saved mod copies, settings and external initialization receipt. Do not use the directory as an installed marker.
 - A feature's `cleanup` declares how it is removed and how that removal is presented.
     - `detect` — files that mark it as present.
+    - `available(deviceInfo)` limits cleanup to supported devices.
+    - `defaultSelected: false` requires the user to select that cleanup when removing NickelMenu.
     - `paths` — files to delete.
     - `title` — the noun shown in the removal review (optional cleanups).
     - `removeLabel` — the checkbox wording (optional cleanups).
@@ -210,7 +212,7 @@ Removal:
     - `readPreviousNickelMenuConfiguration` — the previous choices, via `previous-configuration.js`'s `parsePreviousNickelMenuConfiguration(manifestText, presetText)`. It prefers the manifest's `configuration` key and otherwise **recovers from the device**: menu label and icon from the preset's `experimental :menu_main_15505_*` lines, tab labels and visibility from the same, font families reconstructed from the manifest's recorded file list, with a pre-1.53 legacy fallback. A referenced custom icon is read back off the device so a reinstall keeps it.
     - `detectInstalledNickelMenuFeatureIds` — what is actually installed, by `installedConfig` key, `directories`, `installedDetect`, `cleanup.detect` or revertable conf settings, falling back to the manifest only while the preset is present.
 - The feature list preselects what is installed and marks those rows "Currently installed". When the preset is gone but its manifest survives, a "Use last configuration" button restores the recorded selection instead.
-- `selection.js`'s `featuresToRemove` derives what an install run will delete: installed, not selected, and declaring a cleanup. **It returns nothing unless `session.nmWebuiPresetInstalled`** — without our preset nothing is preselected, so "installed but unticked" is not a user's choice, and treating it as one would delete a manually installed app. The review step lists the result under "These currently installed features will be removed".
+- `selection.js`'s `featuresToRemove` derives what an install run will delete: installed, not selected, and declaring a cleanup. Without an active preset, never infer removal from a missing selection. A feature can declare `cleanup.removeOnUncheckMarker` to allow removal on an explicit uncheck when that marker exists. Reset those choices when restoring a saved configuration or changing devices. The review step lists the result under "These currently installed features will be removed".
 - `executeNmInstall` opens the audit log first. The installer downloads and validates all payloads and reads the configuration before calling `beforeWrite`. That callback runs `executeNickelMenuFeatureCleanups`, each feature’s optional `reconcile(ctx)` hook for active preset modifications only (dropped font families), and legacy cleanup. The installer then rereads the configuration to preserve cleanup changes and writes the prepared files. A failed download must not remove existing files.
 - **`cleanup` and `modifyCleanup` mean different things.** `cleanup` is what the uninstall flow offers and acts on; `modifyCleanup` is what a modify run uses, and `executeFeatureCleanup` reads `modifyCleanup || cleanup`. A feature declaring only `modifyCleanup` is removable when modifying but never appears as a standalone uninstall option — which is exactly what a subitem wants (`simpleui`), and how the home hiders share one NickelHome cleanup between them.
 

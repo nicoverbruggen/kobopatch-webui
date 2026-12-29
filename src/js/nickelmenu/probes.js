@@ -174,7 +174,7 @@ export async function detectInstalledNickelMenuFeatureIds(state, previousFeature
             }
         }
         if (!present && feature.cleanup) {
-            present = await isOptionalCleanupPresent(state, feature, conf);
+            present = await isOptionalCleanupPresent(state, feature, conf, webuiPresetPresent);
         }
         if (present) installed.push(feature.id);
     }
@@ -291,8 +291,13 @@ export async function detectPresetConflicts(state) {
     return conflicts;
 }
 
-export async function isOptionalCleanupPresent(state, feature, conf) {
+export async function isOptionalCleanupPresent(state, feature, conf, webuiPresetPresent = true) {
     const ctx = { deviceInfo: state.device?.deviceInfo, features: [] };
+    if (feature.cleanup?.available && !feature.cleanup.available(ctx.deviceInfo)) return false;
+    // On a first install, a matching preference alone is not evidence
+    // that the bundled mod is present.
+    const marker = feature.cleanup?.removeOnUncheckMarker;
+    if (!webuiPresetPresent && marker) return state.device.pathExists(marker);
     for (const { section, key, value } of revertableConfSettings(feature, ctx)) {
         if (getConfSetting(conf, section, key) === value) return true;
     }

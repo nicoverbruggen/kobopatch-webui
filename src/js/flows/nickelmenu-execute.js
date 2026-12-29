@@ -100,8 +100,7 @@ export async function executeNmInstall({ state, flow, dom, showError }) {
             await state.nmInstaller.installToDevice(writer, features, progressFn, {
                 audit,
                 beforeWrite: async () => {
-                    // Features the user unticked on a setup of ours go first, then each
-                    // remaining feature reconciles its own leftovers (dropped fonts).
+                    // Apply removals before reconciling the remaining features.
                     await executeNickelMenuFeatureCleanups({
                         device: writer,
                         features: featuresToRemove(state, nickelMenuDeviceInfo(state)),

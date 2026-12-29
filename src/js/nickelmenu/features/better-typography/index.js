@@ -64,10 +64,12 @@ export default {
     analyticsEvent: 'add-nickelfix',
     title: 'Better typography and fixes',
     version: nickelFixVersion,
-    description: (deviceInfo) =>
-        includesNickelFix(deviceInfo)
-            ? 'Enables ligatures and kerning in KEPUB books and installs NickelFix for typography, layout and cover fixes.'
-            : 'Enables ligatures and kerning in KEPUB books and adds a Typography toggle.',
+    description(deviceInfo) {
+        const text = includesNickelFix(deviceInfo)
+            ? 'Enables ligatures and kerning in KEPUB books and installs NickelFix for layout and cover fixes.'
+            : 'Enables ligatures and kerning in KEPUB books and adds a Typography toggle.';
+        return deviceInfo ? text + ' Untick to remove NickelFix if installed.' : text;
+    },
     default: true,
     hint: 'https://github.com/nicoverbruggen/NickelFix',
 
@@ -80,15 +82,17 @@ export default {
         return manifest?.match(/^version=(.+)$/m)?.[1].trim() || null;
     },
 
-    // NickelFix may have been installed separately. Removing its uninstall
-    // marker would tell the plugin to remove itself on reboot.
+    // NickelFix checks this marker on startup. Keep both config folders.
     cleanup: {
         mode: 'optional',
-        title: 'Better typography',
-        removeLabel: 'Remove the typography setting and toggle',
-        description: 'Keeps NickelFix installed and preserves your mod settings.',
-        detect: [togglePath],
-        paths: [{ path: togglePath }],
+        defaultSelected: false,
+        removeOnUncheckMarker: markerPath,
+        available: (deviceInfo) => !deviceInfo?.firmware || firmwareMajor(deviceInfo.firmware) === 4,
+        title: 'Better typography and fixes (including NickelFix if installed)',
+        removeLabel: 'Remove Better typography and fixes',
+        description: 'Removes the typography setting and toggle. NickelFix uninstalls on restart and keeps your settings.',
+        detect: [markerPath, togglePath],
+        paths: [{ path: togglePath }, { path: markerPath }],
     },
 
     reviewNotices(ctx = {}) {
@@ -99,10 +103,7 @@ export default {
                 mod: {
                     name: 'NickelFix',
                     href: 'https://github.com/nicoverbruggen/NickelFix',
-                    summary: `fixes KEPUB layout and book covers. This installs ${nickelFixVersion(ctx.deviceInfo)} even if NickelFix is already installed. It replaces NickelTypeFix.`,
-                    detail: ctx.deviceInfo
-                        ? 'We copy compatible settings only if you have no NickelFix config. Removing NickelMenu leaves NickelFix installed.'
-                        : 'Copy compatible settings manually if needed. Removing NickelMenu leaves NickelFix installed.',
+                    summary: `${nickelFixVersion(ctx.deviceInfo)} fixes KEPUB layout and book covers. It replaces NickelTypeFix.`,
                 },
             },
         ];

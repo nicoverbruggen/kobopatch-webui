@@ -156,17 +156,24 @@ test('an OS 6 modify run preserves unsupported installed mods and removes only a
 });
 
 test('OS 6 removal writes its uninstall marker and Qt6 package while keeping an unticked KOReader', async ({ page }) => {
-    await connectMockDevice(page, { firmware, hasNickelMenu: true, hasKOReader: true });
+    await connectMockDevice(page, {
+        firmware,
+        hasNickelMenu: true,
+        hasKOReader: true,
+        extraAddsFiles: [{ path: ['nickel-fix', 'uninstall'], content: 'Keep installed' }],
+    });
     await page.click('#btn-device-next');
     await page.click('#btn-beta-os-continue');
     await expect(page.locator('#step-mode')).toBeHidden();
     await page.click('input[name="nm-option"][value="remove"]');
+    await expect(page.locator('input[name="nm-uninstall-better-typography"]')).toHaveCount(0);
     await page.uncheck('input[name="nm-uninstall-koreader"]');
     await page.click('#btn-nm-next');
     await skipNmBackup(page);
     await page.click('#btn-nm-write');
     await expect(page.locator('#step-nm-done')).toBeVisible();
     expect(await mockPathExists(page, '.adds', 'nm', 'uninstall')).toBe(true);
+    expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
     expect(await mockPathExists(page, '.adds', 'koreader')).toBe(true);
     expect(await mockPathExists(page, '.kobo', 'KoboRoot.tgz')).toBe(false);
     const archive = await page.evaluate(() => Array.from(window.__mockFS['.kobo']['Kobo.tgz'].bytes));

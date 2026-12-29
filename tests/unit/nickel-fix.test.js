@@ -216,16 +216,20 @@ test('an unreadable legacy config stops the install before cleanup or writes', a
 });
 
 for (const mode of ['modify', 'remove']) {
-    test(mode + ' keeps the shared NickelFix marker and both settings folders', async () => {
+    test(mode + ' removes only the NickelFix marker and toggle while keeping both settings folders', async () => {
         const settings = {
             '.adds/nickel-type-fix/config': 'ntf_vertfix:0',
             '.adds/nickel-fix/config': 'nf_wifi_idle:0',
-            '.adds/nickel-fix/uninstall': 'Keep installed',
             '.adds/nickel-fix/mod.manifest': 'From another installer',
         };
         const toggle = '.adds/nm/scripts/toggle_typography.sh';
         const device = new RecordingDevice({
-            textFiles: { ...settings, [toggle]: 'script', '.kobo/Kobo/Kobo eReader.conf': '[Reading]\nwebkitTextRendering=custom\n' },
+            textFiles: {
+                ...settings,
+                '.adds/nickel-fix/uninstall': 'Delete to uninstall',
+                [toggle]: 'script',
+                '.kobo/Kobo/Kobo eReader.conf': '[Reading]\nwebkitTextRendering=custom\n',
+            },
         });
         if (mode === 'modify') {
             await executeNickelMenuFeatureCleanups({ device, features: [betterTypography] });
@@ -238,6 +242,7 @@ for (const mode of ['modify', 'remove']) {
             });
         }
         assert.equal(await device.pathExists(toggle.split('/')), false);
+        assert.equal(await device.pathExists(['.adds', 'nickel-fix', 'uninstall']), false);
         for (const [path, value] of Object.entries(settings)) {
             assert.equal(await device.pathExists(path.split('/')), true);
             assert.equal(await device.readFile(path.split('/')), value);

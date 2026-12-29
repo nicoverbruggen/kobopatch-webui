@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import customMenu from '../../src/js/nickelmenu/features/custom-menu/index.js';
 import screensaver from '../../src/js/nickelmenu/features/screensaver/index.js';
 
-// screensaver is used as the stand-in for "an optional feature with files to
-// remove" in the removal tests (better-typography's cleanup is now conf-only).
 import { buildExcludeSyncFoldersLine, legacyBrokenExcludeSyncFoldersLines } from '../../src/js/kobo/sync-exclusions.js';
 import {
     executeNickelMenuFeatureCleanups,

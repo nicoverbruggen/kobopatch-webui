@@ -86,7 +86,13 @@ test.describe('NickelMenu — install', () => {
         const instructions = await zip.file('instructions.txt').async('string');
         const cleanup = page.locator('#nm-download-cleanup-step');
         await expect(cleanup).toBeVisible();
-        for (const text of ['.kobo/screensaver', 'fonts/KF_Readerly-Regular.ttf', 'webkitTextRendering', 'only if its current value is "optimizeLegibility"']) {
+        for (const text of [
+            '.kobo/screensaver',
+            '.adds/nickel-fix/uninstall',
+            'fonts/KF_Readerly-Regular.ttf',
+            'webkitTextRendering',
+            'only if its current value is "optimizeLegibility"',
+        ]) {
             expect(instructions).toContain(text);
             await expect(cleanup).toContainText(text);
         }
@@ -768,6 +774,7 @@ test.describe('NickelMenu — install', () => {
 
     test('with device — a removed preset keeps a manual restore button for its historical manifest', async ({ page }) => {
         await connectMockDevice(page, {
+            extraAddsFiles: [{ path: ['nickel-fix', 'uninstall'], content: 'Keep installed' }],
             extraRootFiles: [
                 {
                     path: ['.kobopatch-webui', 'nickelmenu.json'],
@@ -784,10 +791,19 @@ test.describe('NickelMenu — install', () => {
 
         await expect(page.locator('input[name="nm-cfg-simplify-tabs"]')).not.toBeChecked();
         await expect(page.locator('input[name="nm-cfg-hide-notices"]')).not.toBeChecked();
+        await page.uncheck('input[name="nm-cfg-better-typography"]');
         await page.getByRole('button', { name: 'Restore last configuration' }).click();
         await expect(page.locator('input[name="nm-cfg-simplify-tabs"]')).toBeChecked();
         await expect(page.locator('input[name="nm-cfg-hide-notices"]')).toBeChecked();
         await expect(page.locator('input[name="nm-cfg-additional-fonts"]')).not.toBeChecked();
+        // Restoring an old selection supersedes the earlier uncheck.
+        await expect(page.locator('input[name="nm-cfg-better-typography"]')).not.toBeChecked();
+        await page.click('#btn-nm-features-next');
+        await skipNmBackup(page);
+        await expect(page.locator('#nm-review-kept')).toBeHidden();
+        await page.click('#btn-nm-write');
+        await expect(page.locator('#step-nm-done')).toBeVisible();
+        expect(await readMockFile(page, '.adds', 'nickel-fix', 'uninstall')).toBe('Keep installed');
     });
 
     test('with device — preset card title stays "Install" when no prior KoboPatch Web UI install is present', async ({ page }) => {

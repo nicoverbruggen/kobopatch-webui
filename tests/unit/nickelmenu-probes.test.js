@@ -119,6 +119,26 @@ test('detectInstalledNickelMenuFeatureIds scans live folders and individual Nick
     assert.ok(!ids.includes('hide-notices'));
 });
 
+test('NickelFix detection requires its marker on OS 4, regardless of preset history', async () => {
+    const existing = new Set(['.adds/nickel-fix', '.adds/nickel-fix/config', '.adds/nickel-fix/mod.manifest', '.adds/nickel-type-fix/config']);
+    const device = {
+        directoryHandle: {},
+        deviceInfo: { firmware: '4.46.23852' },
+        readFile: async () => null,
+        pathExists: async (path) => existing.has(path.join('/')),
+    };
+    const id = 'better-typography';
+    assert.ok(!(await detectInstalledNickelMenuFeatureIds({ device }, [id], true)).includes(id));
+    device.readFile = async () => '[Reading]\nwebkitTextRendering=optimizeLegibility\n';
+    assert.ok(!(await detectInstalledNickelMenuFeatureIds({ device })).includes(id));
+    assert.ok((await detectInstalledNickelMenuFeatureIds({ device }, [], true)).includes(id));
+    device.readFile = async () => null;
+    existing.add('.adds/nickel-fix/uninstall');
+    assert.ok((await detectInstalledNickelMenuFeatureIds({ device })).includes(id));
+    device.deviceInfo.firmware = '6.0.276679';
+    assert.ok(!(await detectInstalledNickelMenuFeatureIds({ device })).includes(id));
+});
+
 test('detectInstalledNickelMenuFeatureIds trusts history only for markerless features in an active preset', async () => {
     const state = {
         manualMode: false,

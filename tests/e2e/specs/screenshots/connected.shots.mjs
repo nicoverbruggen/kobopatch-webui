@@ -267,7 +267,10 @@ test('connected nickelmenu removal', async ({ page }, testInfo) => {
         hasNickelMenu: true,
         hasKOReader: true,
         hasAdditionalFonts: true,
-        extraAddsFiles: [{ path: ['nickel-mod-manager', 'uninstall'], content: 'Delete to uninstall' }],
+        extraAddsFiles: [
+            { path: ['nickel-mod-manager', 'uninstall'], content: 'Delete to uninstall' },
+            { path: ['nickel-fix', 'uninstall'], content: 'Delete to uninstall' },
+        ],
     });
 
     await page.click('#btn-connect');
@@ -279,12 +282,12 @@ test('connected nickelmenu removal', async ({ page }, testInfo) => {
     await page.click('input[name="mode"][value="nickelmenu"]');
     await page.click('#btn-mode-next');
 
-    // Removal options — selecting "remove" reveals the optional-feature cleanup
-    // checkboxes (pre-checked for each detected feature).
+    // NickelFix cleanup needs a separate choice.
     await expect(page.locator('#step-nickelmenu')).not.toBeHidden();
     await page.click('input[name="nm-option"][value="remove"]');
     await expect(page.locator('#nm-uninstall-options')).not.toBeHidden();
     await expect(page.locator('input[name="nm-uninstall-nickelmodmanager"]')).toBeChecked();
+    await expect(page.locator('input[name="nm-uninstall-better-typography"]')).not.toBeChecked();
     await shot(page, dir, '01-removal-options', testInfo);
 
     // Uncheck the additional fonts so the review shows them under the "kept" card.

@@ -319,7 +319,27 @@ test('featuresToRemove drops an installed feature the user unticked', () => {
     });
 });
 
-test('featuresToRemove removes nothing when our preset is not on the device', () => {
+test('without a preset, only a deliberate uncheck can remove a detected typography install', () => {
+    const state = session({
+        nmWebuiPresetInstalled: false,
+        installedNickelMenuFeatureIds: ['better-typography', 'screensaver'],
+        selectedFeatureIds: ['custom-menu'],
+        nmUncheckedFeatureIds: new Set(),
+    });
+    const info = { firmware: '4.46.23852' };
+    assert.deepEqual(featuresToRemove(state, info), []);
+    state.nmUncheckedFeatureIds.add('screensaver');
+    state.nmUncheckedFeatureIds.add('better-typography');
+    assert.deepEqual(
+        featuresToRemove(state, info).map((feature) => feature.id),
+        ['better-typography'],
+    );
+    assert.deepEqual(featuresToRemove(state, { firmware: '6.0.276679' }), []);
+    state.selectedFeatureIds.push('better-typography');
+    assert.deepEqual(featuresToRemove(state, info), []);
+});
+
+test('featuresToRemove keeps manually installed readers without a preset', () => {
     // The dangerous case: a device carrying a manually installed KOReader and no
     // preset of ours. Nothing is preselected there, so "installed but unticked"
     // is not a choice the user made — treating it as one would delete their app.

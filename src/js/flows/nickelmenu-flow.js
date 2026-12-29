@@ -524,10 +524,12 @@ export function initNickelMenuFlow(state) {
             if (!cb) continue;
             cb.addEventListener('change', () => {
                 if (cb.checked) {
+                    state.nmUncheckedFeatureIds.delete(feature.id);
                     if (!state.selectedFeatureIds.includes(feature.id)) {
                         state.selectedFeatureIds.push(feature.id);
                     }
                 } else {
+                    state.nmUncheckedFeatureIds.add(feature.id);
                     state.selectedFeatureIds = state.selectedFeatureIds.filter((id) => id !== feature.id);
                 }
                 refreshSubFeatureSelections();
@@ -650,16 +652,15 @@ export function initNickelMenuFlow(state) {
             name: 'nm-uninstall-' + f.id,
             title: f.cleanup.removeLabel ?? 'Remove ' + f.cleanup.title,
             description: f.cleanup.description,
-            checked: true,
+            checked: f.cleanup.defaultSelected !== false,
         }));
         renderNmCheckboxList(nmUninstallOptions, items);
 
-        // Checkboxes default to checked (remove). Seed the session from that and
-        // keep it in sync as the source of truth for what gets removed.
-        state.nmOptionalCleanupIds = detectedOptionalCleanupFeatures.map((f) => f.id);
+        state.nmOptionalCleanupIds = [];
         for (const f of detectedOptionalCleanupFeatures) {
             const cb = $q(`input[name="nm-uninstall-${f.id}"]`);
             if (!cb) continue;
+            if (cb.checked) state.nmOptionalCleanupIds.push(f.id);
             cb.addEventListener('change', () => {
                 if (cb.checked) {
                     if (!state.nmOptionalCleanupIds.includes(f.id)) {
@@ -689,6 +690,7 @@ export function initNickelMenuFlow(state) {
             radio.closest('.selection-card')?.classList.remove('selection-card--selected');
         }
         state.selectedFeatureIds = [];
+        state.nmUncheckedFeatureIds.clear();
         state.previousNickelMenuFeatureIds = [];
         state.previousNickelMenuConfiguration = null;
         state.installedNickelMenuFeatureIds = [];
@@ -759,9 +761,8 @@ export function initNickelMenuFlow(state) {
         state.previousNickelMenuConfiguration = previousConfiguration;
         state.previousNickelMenuFeatureIds = previousConfiguration?.selectedFeatureIds || [];
         webuiPresetInstalled = installedState.webuiPresetPresent;
-        // Only a setup this tool wrote can be modified: it is what makes the
-        // feature list reflect reality, and so what makes an unticked box mean
-        // "remove this". See `featuresToRemove` in selection.js.
+        // A preset lets the wizard preselect the installed features. On first
+        // install, only explicit choices can request removal.
         state.nmWebuiPresetInstalled = webuiPresetInstalled;
         state.installedNickelMenuFeatureIds = await detectInstalledNickelMenuFeatureIds(state, state.previousNickelMenuFeatureIds, webuiPresetInstalled);
         state.installedNickelMenuVersions = await detectInstalledNickelMenuVersions(state, previousConfiguration?.installedVersions || {});
@@ -867,6 +868,7 @@ export function initNickelMenuFlow(state) {
         if (!previous && !useInstalledState) return false;
 
         const previousIds = new Set(useInstalledState ? state.installedNickelMenuFeatureIds : previous.selectedFeatureIds);
+        state.nmUncheckedFeatureIds.clear();
         state.selectedFeatureIds = NICKELMENU_FEATURES.filter((feature) => !feature.hidden && (feature.required || previousIds.has(feature.id))).map(
             (feature) => feature.id,
         );

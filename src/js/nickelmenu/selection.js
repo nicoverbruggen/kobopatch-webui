@@ -91,13 +91,9 @@ export function featuresToInstall(session, deviceInfo) {
 /**
  * Installed, user-visible features that will be removed by the desired setup.
  *
- * A selected replacement explicitly removes a conflicting plugin. For all other
- * removals, this tool's own preset must be on the device. That is the
- * condition under which the feature list is preselected from what is installed,
- * so an unticked box means the user deliberately unticked it. Without the preset
- * nothing is preselected, and treating "installed but unticked" as "remove it"
- * would delete things the user never touched — a device with a manually
- * installed KOReader, say, would lose it the moment they installed anything else.
+ * Without a preset, an omitted feature can just be a default or a saved
+ * choice. Only remove a conflicting plugin or a feature that explicitly
+ * supports removal on a live checkbox change.
  */
 export function featuresToRemove(session, deviceInfo) {
     const selected = featuresToInstall(session, deviceInfo);
@@ -106,15 +102,15 @@ export function featuresToRemove(session, deviceInfo) {
     // Features can share a mod directory. Keep it while any selected feature
     // still needs it; its generated configuration drops the unselected flags.
     const cleanupGroups = new Set(NICKELMENU_FEATURES.filter((feature) => desired.has(feature.id)).map((feature) => feature.modifyCleanup || feature.cleanup));
-    return NICKELMENU_FEATURES.filter(
-        (feature) =>
-            (replaced.has(feature.id) || (session.nmWebuiPresetInstalled && !feature.hidden && !featureDisabledReason(feature, deviceInfo, session))) &&
-            session.installedNickelMenuFeatureIds?.includes(feature.id) &&
-            !desired.has(feature.id) &&
-            (feature.modifyCleanup || feature.cleanup),
-    ).filter((feature) => {
+    return NICKELMENU_FEATURES.filter((feature) => {
+        if (desired.has(feature.id) || !session.installedNickelMenuFeatureIds?.includes(feature.id)) return false;
         const cleanup = feature.modifyCleanup || feature.cleanup;
-        if (cleanupGroups.has(cleanup)) return false;
+        if (!cleanup || cleanupGroups.has(cleanup)) return false;
+        if (!replaced.has(feature.id)) {
+            if (feature.hidden || featureDisabledReason(feature, deviceInfo, session)) return false;
+            const unchecked = cleanup.removeOnUncheckMarker && session.nmUncheckedFeatureIds?.has(feature.id);
+            if (!session.nmWebuiPresetInstalled && !unchecked) return false;
+        }
         cleanupGroups.add(cleanup);
         return true;
     });
