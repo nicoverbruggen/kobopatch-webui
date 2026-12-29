@@ -35,7 +35,7 @@ import nickelModManager from './nickel-mod-manager/index.js';
  */
 export const NICKELMENU_FEATURES = [
     customMenu,
-    simplifyTabs, // postProcess must run before sideloadedMode (home-tab override)
+    simplifyTabs,
     ...homeHiders,
     nickelModManager,
     // "Reading Experience" section.
@@ -52,7 +52,7 @@ export const NICKELMENU_FEATURES = [
     cadmus,
     // "Advanced" section — less common power-user options, collapsed by default
     // in the feature selection step.
-    sideloadedMode, // postProcess comments out the home-tab override added by simplifyTabs
+    sideloadedMode,
     nickelCoverFix, // merges its own KoboRoot.tgz payload via koboRootEntries
     // "Legacy" section — older tweaks, rendered last and collapsed by default.
     screensaver,

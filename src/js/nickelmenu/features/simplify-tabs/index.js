@@ -78,10 +78,12 @@ export function resolveTabLabels(uiLocale, customization = null) {
  * Stats, hide Notes and the store). The three `_label` lines are only added
  * when a (locale-default or user-set) label is available for that tab.
  */
-export function tabOverrideLines(uiLocale, customization = null) {
+export function tabOverrideLines(uiLocale, customization = null, sideloaded = false) {
     const labels = resolveTabLabels(uiLocale, customization);
     const visibility = resolveTabVisibility(customization);
-    const lines = ['experimental :menu_main_15505_0_enabled: 1'];
+    const lines = [];
+    // Sideload Mode has no Home screen. The Simple Tabs toggle would restore even a commented override.
+    if (!sideloaded) lines.push('experimental :menu_main_15505_0_enabled: 1');
     if (labels.books) lines.push(`experimental :menu_main_15505_1_label: ${labels.books}`);
     lines.push(`experimental :menu_main_15505_2_enabled: ${visibility.stats ? 1 : 0}`);
     if (labels.stats) lines.push(`experimental :menu_main_15505_2_label: ${labels.stats}`);
@@ -144,6 +146,7 @@ export default {
     // manual/download flow), while a known language we don't translate omits the
     // `_label` lines so the device keeps its own tab names (see defaultTabLabels).
     postProcess(files, ctx = {}) {
-        return prependToNmConfig(tabOverrideLines(ctx.deviceInfo?.uiLocale, ctx.tabsCustomization).join('\n'))(files);
+        const sideloaded = ctx.features?.some((feature) => feature.id === 'sideloaded-mode');
+        return prependToNmConfig(tabOverrideLines(ctx.deviceInfo?.uiLocale, ctx.tabsCustomization, sideloaded).join('\n'))(files);
     },
 };

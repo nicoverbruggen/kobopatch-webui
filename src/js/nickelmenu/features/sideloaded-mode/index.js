@@ -1,5 +1,3 @@
-import { NM_ITEMS_FILE } from '../../constants.js';
-
 // Sideload Mode. A Kobo that has been factory reset and never signed into a
 // Kobo account can still be used for reading sideloaded books by setting
 // SideloadedMode=true under [ApplicationPreferences]. This feature applies that
@@ -44,30 +42,6 @@ export default {
         title: 'Sideload Mode',
         removeLabel: 'Turn off Sideload Mode',
         description: 'If you did not previously sign in, sign-in may be required again after your device reboots.',
-    },
-
-    // Hide the home navigation tab by commenting out its force-enable override.
-    // That override (experimental:menu_main_15505_0_enabled, the home tab at
-    // index 0 of the bottom tab bar) is added by simplify-tabs; in Sideload Mode
-    // there is no home screen, so it must be removed for the home tab to
-    // disappear. We comment it out rather than delete it — and leave an
-    // explanatory note above it — so re-running the build without this feature
-    // regenerates the items file with the line restored. A no-op when the line
-    // isn't present: without it Sideload Mode already hides the home tab on its own.
-    postProcess(files) {
-        const items = files.find((f) => f.path === NM_ITEMS_FILE);
-        if (!items || typeof items.data !== 'string') return files;
-
-        const homeTabPattern = /^\s*experimental\s*:\s*menu_main_15505_0_enabled\b/;
-        items.data = items.data
-            .split('\n')
-            .flatMap((line) =>
-                homeTabPattern.test(line) && !line.trimStart().startsWith('#')
-                    ? ['# Home tab hidden for Sideload Mode (no home screen when not signed in).', '# ' + line]
-                    : [line],
-            )
-            .join('\n');
-        return files;
     },
 
     // Declarative Kobo eReader.conf change, applied by the installer when a

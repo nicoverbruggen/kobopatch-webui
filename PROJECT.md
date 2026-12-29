@@ -205,6 +205,8 @@ tracks and emits them into `dist/assets/`. Feature `install()` hooks load those 
 `ctx.bundledAsset(url)`, which uses the installer's per-run cache; shared assets such as
 `toggle_hidden_home.sh` are fetched once even when several features contribute them.
 
+When Sideload Mode is selected, Simple Tabs omits the Home tab override from `.adds/nm/webui-preset`. The toggle script restores all commented tab overrides when the user turns Simple Tabs back on. Leaving a commented Home override in the preset would restore a tab that Nickel cannot open.
+
 ## Testing
 
 Run the full pipeline:

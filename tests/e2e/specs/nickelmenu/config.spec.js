@@ -193,8 +193,6 @@ test.describe('NickelMenu — configuration', () => {
         await connectMockDevice(page, { signedIn: false });
         await goToNmFeatures(page);
 
-        // Also enable simplify-tabs, which force-enables the home tab — Sideloaded
-        // Mode must then comment that override out so the home tab is hidden.
         await page.check('input[name="nm-cfg-simplify-tabs"]');
         await page.check('input[name="nm-cfg-sideloaded-mode"]');
         await page.click('#btn-nm-features-next');
@@ -209,9 +207,10 @@ test.describe('NickelMenu — configuration', () => {
         expect(conf).toContain('[ApplicationPreferences]');
         expect(conf).toContain('SideloadedMode=true');
 
-        // The home-tab override is commented out in the NickelMenu items file.
+        // The toggle would reactivate even a commented Home override.
         const items = await readMockFile(page, '.adds', 'nm', 'webui-preset');
-        expect(items).toContain('# experimental :menu_main_15505_0_enabled: 1');
+        expect(items).toContain('experimental :menu_main_15505_enabled: 1');
+        expect(items).not.toContain('menu_main_15505_0_enabled');
     });
 
     test('with device — removing Sideload Mode reverts the config setting', async ({ page }) => {

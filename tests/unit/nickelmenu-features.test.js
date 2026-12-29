@@ -259,25 +259,6 @@ test('Sideload Mode sets SideloadedMode under ApplicationPreferences and declare
     ]);
 });
 
-test('Sideload Mode comments out the home-tab override so the home tab is hidden', () => {
-    // simplify-tabs force-enables the home tab; Sideload Mode must comment it out.
-    const files = itemsFiles('experimental :menu_main_15505_0_enabled: 1', 'experimental :menu_main_15505_1_label: Books');
-    const result = itemsText(sideloadedMode.postProcess(files));
-    const lines = result.split('\n');
-
-    assert.equal(lines[0], '# Home tab hidden for Sideload Mode (no home screen when not signed in).');
-    assert.equal(lines[1], '# experimental :menu_main_15505_0_enabled: 1');
-    // Other tab settings are left untouched.
-    assert.match(result, /^experimental :menu_main_15505_1_label: Books$/m);
-});
-
-test('Sideload Mode postProcess is a no-op when the home-tab override is absent', () => {
-    // Without simplify-tabs there is no override line; Sideload Mode hides the
-    // home tab on its own, so nothing in the items file changes.
-    const files = itemsFiles('menu_item :main :Reboot :power :reboot');
-    assert.equal(itemsText(sideloadedMode.postProcess(files)), 'menu_item :main :Reboot :power :reboot');
-});
-
 test('Sideload Mode cleanup is conf-only: detect/revert derive from its revertable setting', () => {
     const { cleanup } = sideloadedMode;
     assert.equal(cleanup.mode, 'optional');
@@ -598,20 +579,16 @@ test('simplify-tabs label sanitizer strips config-breaking characters and caps l
     assert.equal(isDefaultTabsCustomization({ labels: { books: 'X' } }), false);
 });
 
-test('simplify-tabs postProcess runs before sideloaded-mode so the home-tab override can be commented out', () => {
-    // simulate a generated items file with the tab config from simplify-tabs
-    const files = itemsFiles('experimental :menu_main_15505_label :Toggle', 'menu_item :main :Power :power :reboot');
-
-    const withTabs = simplifyTabs.postProcess(files);
-    const commented = sideloadedMode.postProcess(withTabs);
-    const items = itemsText(commented);
-
-    // The home-tab force-enable line (index 0) is commented out by sideloaded-mode
-    assert.match(items, /^# Home tab hidden for Sideload Mode/);
-    assert.match(items, /^# experimental :menu_main_15505_0_enabled: 1/m);
-    // Other tab config and menu items are left untouched
-    assert.match(items, /^experimental :menu_main_15505_label :Toggle$/m);
-    assert.match(items, /menu_item :main :Power :power :reboot/);
+test('Simple Tabs leaves no Home override for the toggle to restore in Sideload Mode', () => {
+    const preset = (features) => {
+        const files = itemsFiles('menu_item :main :Power :power :reboot');
+        return itemsText(simplifyTabs.postProcess(files, { features }));
+    };
+    const regular = preset([simplifyTabs]);
+    const sideloaded = preset([simplifyTabs, sideloadedMode]);
+    const home = 'experimental :menu_main_15505_0_enabled: 1\n';
+    assert.ok(regular.startsWith(home));
+    assert.equal(sideloaded, regular.slice(home.length));
 });
 
 // Dark mode support is keyed on the hardware UUID, so these carry the real UUID
