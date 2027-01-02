@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KOBOPATCH_DIR="$SCRIPT_DIR/kobopatch-src"
 KOBOPATCH_REF="6189c54"
-GO_VERSION="1.23.12"
+GO_VERSION="1.26.12"
 LOCAL_GO_DIR="$SCRIPT_DIR/go"
 
 # Use system Go if available, otherwise download locally

@@ -41,7 +41,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.23'
+          go-version: '1.26'
           cache-dependency-path: tools/kobopatch-wasm/go.sum
 
       - name: Set up Node.js
@@ -152,7 +152,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.23'
+          go-version: '1.26'
           cache-dependency-path: tools/kobopatch-wasm/go.sum
 
       - name: Set up Node.js
@@ -207,7 +207,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.23'
+          go-version: '1.26'
           cache-dependency-path: tools/kobopatch-wasm/go.sum
 
       - name: Set up Node.js
@@ -250,7 +250,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.23'
+          go-version: '1.26'
           cache-dependency-path: tools/kobopatch-wasm/go.sum
 
       - name: Set up Node.js
